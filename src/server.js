@@ -9,6 +9,14 @@ const hasKey = Boolean(process.env.GEMINI_API_KEY);
 const app = express();
 app.disable('x-powered-by');
 
+// Log every hit on /alexa with its status, including requests the SDK rejects
+// (bad signature, stale timestamp, wrong skill id), so failures are visible.
+app.use('/alexa', (req, res, next) => {
+  const t0 = Date.now();
+  res.on('finish', () => console.log(`${req.method} /alexa -> ${res.statusCode} in ${Date.now() - t0} ms`));
+  next();
+});
+
 app.get('/', (_req, res) => res.type('text').send('Gemini Helper: an Alexa skill endpoint.\n'));
 app.get('/health', (_req, res) => res.json({ ok: true, configured: hasKey && Boolean(SKILL_ID) }));
 
