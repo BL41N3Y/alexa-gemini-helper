@@ -22,7 +22,7 @@ const intent = (name, query) => ({ type: 'IntentRequest', intent: { name, confir
 test('prepends carrier, strips markdown, renders APL, keeps session open', async () => {
   const r = await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of France')));
   assert.equal(lastBody.contents.at(-1).parts[0].text, 'what is the capital of France');
-  assert.match(r.response.outputSpeech.ssml, /<speak>Paris is the capital\.<\/speak>/);
+  assert.match(r.response.outputSpeech.ssml, /<speak><audio src="soundbank:[^"]+"\/> Paris is the capital\.<\/speak>/);
   assert.equal(r.response.directives[0].type, 'Alexa.Presentation.APL.RenderDocument');
   assert.equal(r.response.shouldEndSession, false);
   assert.equal(r.sessionAttributes.history.length, 2);

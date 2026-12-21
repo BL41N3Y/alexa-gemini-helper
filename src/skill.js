@@ -7,6 +7,11 @@ const DEADLINE_MS = Number(process.env.GEMINI_TIMEOUT_MS || 6500);
 const THINKING_NOTICE_MS = Number(process.env.THINKING_NOTICE_MS || 2500);
 const KEEP_OPEN = (process.env.KEEP_SESSION_OPEN || 'true').toLowerCase() !== 'false';
 const REPROMPT = 'Anything else?';
+// A short chime before each Gemini answer, so it's obvious the skill (not
+// Alexa itself) is answering. Set CHIME=false to turn off.
+const CHIME = (process.env.CHIME || 'true').toLowerCase() !== 'false'
+  ? '<audio src="soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_neutral_response_01"/> '
+  : '';
 
 const escapeSsml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -88,7 +93,9 @@ async function answer(handlerInput, question) {
     console.error(`gemini error after ${Date.now() - t0} ms:`, e.message);
     const speech = timedOut
       ? 'Sorry, Gemini took too long to answer. Try asking a shorter question.'
-      : 'Sorry, I could not reach Gemini just then. Please try again.';
+      : /spending cap|quota|429/i.test(e.message)
+        ? "Gemini Helper here, but Google says this project's Gemini spending cap or quota has been reached. Check the spend settings in Google A I Studio."
+        : 'Sorry, Gemini Helper could not reach Gemini just then. Please try again.';
     return rb.speak(speech).reprompt(REPROMPT).getResponse();
   } finally {
     clearTimeout(deadline);
@@ -99,7 +106,7 @@ async function answer(handlerInput, question) {
   attrs.history = history.slice(-MAX_HISTORY);
   handlerInput.attributesManager.setSessionAttributes(attrs);
 
-  rb.speak(escapeSsml(reply));
+  rb.speak(CHIME + escapeSsml(reply));
   show(handlerInput, rb, question, reply);
   if (KEEP_OPEN) rb.reprompt(REPROMPT);
   else rb.withShouldEndSession(true);
@@ -180,6 +187,14 @@ const ErrorHandler = {
   },
 };
 
+const LogRequest = {
+  process(h) {
+    const r = h.requestEnvelope.request;
+    const slot = r.intent?.slots?.query?.value;
+    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}`);
+  },
+};
+
 function buildSkill(skillId) {
   const b = Alexa.SkillBuilders.custom()
     .addRequestHandlers(
@@ -187,6 +202,7 @@ function buildSkill(skillId) {
       FallbackHandler, SessionEndedHandler,
     )
     .addErrorHandlers(ErrorHandler)
+    .addRequestInterceptors(LogRequest)
     .withApiClient(new Alexa.DefaultApiClient());
   if (skillId) b.withSkillId(skillId);
   return b.create();
