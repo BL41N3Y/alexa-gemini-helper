@@ -1,0 +1,47 @@
+const test = require('node:test');
+const assert = require('node:assert');
+
+process.env.GEMINI_API_KEY = 'test-key';
+const SKILL = 'amzn1.ask.skill.test';
+let lastBody;
+global.fetch = async (url, opts) => {
+  lastBody = JSON.parse(opts.body);
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '**Paris** is the capital.' }] } }] }) };
+};
+const { buildSkill } = require('../src/skill');
+
+const env = (request, { appId = SKILL, screen = true, attrs = {} } = {}) => ({
+  version: '1.0',
+  session: { new: false, sessionId: 's', application: { applicationId: appId }, attributes: attrs, user: { userId: 'u' } },
+  context: { System: { application: { applicationId: appId }, user: { userId: 'u' }, device: { deviceId: 'd',
+    supportedInterfaces: screen ? { 'Alexa.Presentation.APL': {} } : {} }, apiEndpoint: 'https://api.amazonalexa.com', apiAccessToken: 't' } },
+  request: { requestId: 'r1', timestamp: new Date().toISOString(), locale: 'en-AU', ...request },
+});
+const intent = (name, query) => ({ type: 'IntentRequest', intent: { name, confirmationStatus: 'NONE', slots: { query: { name: 'query', value: query } } } });
+
+test('prepends carrier, strips markdown, renders APL, keeps session open', async () => {
+  const r = await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of France')));
+  assert.equal(lastBody.contents.at(-1).parts[0].text, 'what is the capital of France');
+  assert.match(r.response.outputSpeech.ssml, /<speak>Paris is the capital\.<\/speak>/);
+  assert.equal(r.response.directives[0].type, 'Alexa.Presentation.APL.RenderDocument');
+  assert.equal(r.response.shouldEndSession, false);
+  assert.equal(r.sessionAttributes.history.length, 2);
+});
+
+test('filler carrier adds nothing; history sent; card without screen', async () => {
+  const attrs = { history: [{ role: 'user', text: 'hi' }, { role: 'model', text: 'hello' }] };
+  const r = await buildSkill(SKILL).invoke(env(intent('AskPleaseIntent', 'tell me a joke'), { screen: false, attrs }));
+  assert.equal(lastBody.contents.length, 3);
+  assert.equal(lastBody.contents.at(-1).parts[0].text, 'tell me a joke');
+  assert.equal(r.response.card.type, 'Simple');
+});
+
+test('rejects other skill ids', async () => {
+  await assert.rejects(buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'x'), { appId: 'amzn1.ask.skill.evil' })));
+});
+
+test('escapes ssml', async () => {
+  global.fetch = async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'A & B < C' }] } }] }) });
+  const r = await buildSkill(SKILL).invoke(env(intent('AskIsIntent', 'a less than c')));
+  assert.match(r.response.outputSpeech.ssml, /A &amp; B &lt; C/);
+});

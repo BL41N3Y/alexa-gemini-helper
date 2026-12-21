@@ -1,0 +1,62 @@
+# Gemini Helper: a self-hosted Alexa skill for Google Gemini
+
+An Alexa custom skill that sends your question to Google Gemini and reads the
+answer back, with the text shown on Echo Show screens. It runs as a small
+Node.js web service on your own server (no AWS Lambda, no Alexa-hosted code;
+Amazon stopped creating new Alexa-hosted skills on 8 December 2026).
+
+    "Alexa, ask Gemini what's a good dinner with chicken and rice?"
+    "Alexa, ask Gemini to explain how tides work."
+    "Alexa, open Gemini"  →  then just keep talking; say "stop" when done.
+
+Follow-up questions work while the session is open (it keeps the last few turns).
+
+## How it works
+
+- `POST /alexa`: Alexa requests. The ASK SDK Express adapter checks Amazon's
+  request signature and timestamp, and the skill rejects any other skill id.
+- Alexa's free-text slot (`AMAZON.SearchQuery`) needs a leading word, which
+  Alexa drops from the slot value, so there is one intent per common leading
+  word (`what`, `how`, `tell`, `is`, …) and the code puts the word back.
+  `scripts/build-model.js` generates the interaction model from `src/carriers.js`.
+- Gemini is called through the REST `generateContent` API, with Google Search
+  grounding on by default for current information.
+- Alexa waits about 8 seconds. If Gemini is slow the skill says "One moment"
+  (progressive response) and gives up at `GEMINI_TIMEOUT_MS`.
+
+## Configuration (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | (required) | Google AI Studio API key |
+| `ALEXA_SKILL_ID` | (required) | `amzn1.ask.skill.…` id of your skill |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Any Gemini model id |
+| `GEMINI_GROUNDING` | `true` | Google Search grounding |
+| `GEMINI_THINKING_BUDGET` | `0` | Thinking tokens (empty = model default) |
+| `GEMINI_MAX_TOKENS` | `400` | Max output tokens |
+| `GEMINI_TIMEOUT_MS` | `6500` | Give up after this long |
+| `SYSTEM_PROMPT` / `USER_CONTEXT` | voice-friendly prompt | Override / extend the instructions |
+| `MAX_HISTORY_TURNS` | `4` | Follow-up memory |
+| `KEEP_SESSION_OPEN` | `true` | Listen for a follow-up after answering |
+| `TZ` | `Australia/Brisbane` | Used for the current date/time given to Gemini |
+
+## Skill setup (Alexa developer console)
+
+1. Create skill → name "Gemini Helper", type **Custom**, hosting **Provision
+   your own**, template **Start from scratch**, locale matching your Echo.
+2. **Build → Interaction Model → JSON Editor**: paste
+   `skill-package/interactionModels/custom/<locale>.json`, **Save**, **Build skill**.
+3. **Build → Endpoint**: HTTPS, default region `https://<your host>/alexa`,
+   SSL option "My development endpoint has a certificate from a trusted
+   certificate authority". Save.
+4. **Build → Interfaces**: turn on **Alexa Presentation Language** (for the screen).
+5. Copy the skill id (top of the Endpoint page) into `ALEXA_SKILL_ID`.
+6. **Test** tab: set testing to **Development**. The skill now works on every
+   Echo signed in to the same Amazon account; no certification needed.
+
+## Development
+
+    npm install
+    npm test
+    npm run model -- gemini     # regenerate the interaction model
+    ALEXA_SKILL_ID=… GEMINI_API_KEY=… npm start
