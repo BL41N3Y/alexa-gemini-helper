@@ -33,7 +33,10 @@ function nowSentence() {
 async function chat(model, messages, { maxTokens, temperature, signal }) {
   const res = await fetch(`${BASE()}/v1/chat/completions`, {
     method: 'POST', headers: headers(), signal,
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature, stream: false }),
+    // enable_thinking=false stops Qwen3-style models spending the whole budget
+    // on hidden reasoning (ignored by templates that don't use it).
+    body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature, stream: false,
+      chat_template_kwargs: { enable_thinking: false } }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

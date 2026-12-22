@@ -4,11 +4,12 @@ const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase() === 'llama' ? 
 const impl = PROVIDER === 'llama' ? require('./llama') : require('./gemini');
 
 const META = {
-  gemini: { name: 'Gemini Assistant', short: 'Gemini', invocation: 'gemini assistant',
+  gemini: { slug: 'gemini', name: 'Gemini Assistant', short: 'Gemini', invocation: 'gemini assistant',
     chime: 'soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_neutral_response_01' },
-  llama: { name: 'Local Assistant', short: 'the local model', invocation: 'local assistant',
+  llama: { slug: 'local', name: 'Local Assistant', short: 'the local model', invocation: 'local assistant',
     chime: 'soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_positive_response_01' },
 }[PROVIDER];
+if (process.env.SKILL_SLUG) META.slug = process.env.SKILL_SLUG.replace(/[^a-z0-9-]/gi, '').toLowerCase();
 if (process.env.INVOCATION_NAME) META.invocation = process.env.INVOCATION_NAME;
 if (process.env.ASSISTANT_NAME) META.name = process.env.ASSISTANT_NAME;
 
