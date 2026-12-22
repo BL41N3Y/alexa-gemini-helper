@@ -42,6 +42,21 @@ In llama mode the settings page lists the server's models, can test every
 model in turn (cold-load time, warm answer time, tokens/s; this unloads the
 model other apps are using), and can keep the chosen model loaded.
 
+## Several skills on one hostname
+
+Each deployment serves everything under `/<slug>/` (`SKILL_SLUG`, default
+`gemini` or `local` from `PROVIDER`): `/<slug>/alexa` (the Alexa endpoint),
+`/<slug>/settings/` (settings page), `/<slug>/info`, `/<slug>/icon.png` and
+`/<slug>/health`. The reverse proxy routes each path prefix to its own
+container (prefix stripping off). `/settings/` is a hub listing the skills
+named in `ALEXA_SKILLS` (comma-separated slugs), served by whichever container
+owns the bare hostname. Page icons live in `src/public/icons/<slug>.png`.
+
+To add a skill: pick a slug, add `src/public/icons/<slug>.png`, deploy another
+container with `SKILL_SLUG`, give it the route `https://<host>/<slug>`, add the
+slug to `ALEXA_SKILLS`, gate `/<slug>/settings`, and set the skill's endpoint
+to `https://<host>/<slug>/alexa`.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |
