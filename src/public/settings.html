@@ -49,6 +49,13 @@
   <form id="f" autocomplete="off">
   <section class="card">
     <h2>Model</h2>
+    <label for="apiKey">API key</label>
+    <select id="apiKey" name="apiKey">
+      <option value="free">Free tier key (GEMINI_API_KEY_FREE)</option>
+      <option value="paid">Paid key with billing (GEMINI_API_KEY_PAID)</option>
+    </select>
+    <div class="hint">Which Google AI Studio key the skill uses. The model list and labels below are checked with the selected key.</div>
+
     <label for="model">Gemini model</label>
     <select id="model" name="model"><option>Loading models…</option></select>
     <div class="hint" id="modelHint"></div>
@@ -116,8 +123,8 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['model','grounding','thinkingBudget','temperature','maxTokens','timeoutMs','maxHistoryTurns','keepOpen','chime','userContext','systemPrompt'];
-let state = null, defaultPrompt = '';
+const FIELDS = ['apiKey','model','grounding','thinkingBudget','temperature','maxTokens','timeoutMs','maxHistoryTurns','keepOpen','chime','userContext','systemPrompt'];
+let state = null, defaultPrompt = '', chosenModel = '';
 
 function collect() {
   const s = {};
@@ -125,6 +132,7 @@ function collect() {
     const el = $(k);
     s[k] = el.type === 'checkbox' ? el.checked : el.value;
   }
+  s.model = chosenModel || s.model;
   if (s.systemPrompt.trim() === defaultPrompt.trim()) s.systemPrompt = '';
   return s;
 }
@@ -133,7 +141,7 @@ function fill(s) {
     const el = $(k);
     if (el.type === 'checkbox') el.checked = !!s[k];
     else if (k === 'systemPrompt') el.value = s[k] || defaultPrompt;
-    else if (k === 'model') { ensureOption(s.model); el.value = s.model; }
+    else if (k === 'model') { chosenModel = s.model; ensureOption(s.model); el.value = s.model; }
     else el.value = s[k] ?? '';
   }
   markDirty();
@@ -168,6 +176,11 @@ async function load() {
   if (!state.info.geminiKey) bits.push('<span class="bad">Gemini API key not set</span>');
   if (!state.info.skillId) bits.push('<span class="bad">Alexa skill ID not set</span>');
   $('info').innerHTML = bits.length ? '· ' + bits.join(' · ') : '';
+  for (const o of $('apiKey').options) {
+    const ok = state.info.keys[o.value];
+    o.disabled = !ok;
+    if (!ok && !o.textContent.includes('not set')) o.textContent += ' — not set in Coolify';
+  }
   fill(state.settings);
   await loadModels();
   markDirty();
@@ -184,8 +197,10 @@ let pollTimer = null;
 async function loadModels(recheck) {
   const sel = $('model');
   try {
-    const { models, check } = await api('models' + (recheck ? '?recheck=1' : ''));
-    const keep = sel.value || state.settings.model;
+    const tierSel = $('apiKey').value || 'free';
+    const { models, check } = await api(`models?key=${tierSel}${recheck ? '&recheck=1' : ''}`);
+    if (($('apiKey').value || 'free') !== tierSel) return; // key changed while loading
+    const keep = chosenModel || state.settings.model;
     const tier = check.keyTier === 'paid' ? 'paid' : 'free';
     const rows = models.map((m) => ({ ...m, r: check.results[m.id] }));
     if (check.checkedAt && !check.running) rows.sort((a, b) => (ORDER[a.r?.status] ?? 9) - (ORDER[b.r?.status] ?? 9) || a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -218,6 +233,12 @@ async function loadModels(recheck) {
 
 $('f').addEventListener('input', markDirty);
 $('f').addEventListener('change', markDirty);
+$('model').addEventListener('change', () => { chosenModel = $('model').value; });
+$('apiKey').addEventListener('change', () => {
+  $('model').innerHTML = '<option>Loading models…</option>';
+  $('modelHint').textContent = 'Loading models for this key…';
+  loadModels();
+});
 $('resetPrompt').onclick = () => { $('systemPrompt').value = defaultPrompt; markDirty(); };
 
 $('test').onclick = async () => {

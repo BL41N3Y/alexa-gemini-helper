@@ -13,11 +13,18 @@ const DEFAULT_SYSTEM = [
   'If the question is ambiguous, give the most likely answer briefly rather than asking a question back.',
 ].join(' ');
 
+/** API key for a tier: GEMINI_API_KEY_FREE / _PAID (GEMINI_API_KEY as a fallback). */
+function keyFor(tier) {
+  return process.env[`GEMINI_API_KEY_${String(tier).toUpperCase()}`] || process.env.GEMINI_API_KEY || '';
+}
+const keysConfigured = () => ({ free: Boolean(keyFor('free')), paid: Boolean(process.env.GEMINI_API_KEY_PAID) });
+
 /** Effective Gemini settings; overrides are used by the settings page's test. */
 function config(overrides) {
   const s = settings.get(overrides);
   return {
-    key: process.env.GEMINI_API_KEY || '',
+    tier: s.apiKey,
+    key: keyFor(s.apiKey),
     model: s.model,
     system: s.systemPrompt || DEFAULT_SYSTEM,
     extra: s.userContext,
@@ -45,7 +52,7 @@ function forSpeech(text) {
 // with it fail with 429 while plain ones work. After such a failure, skip
 // grounding for a while instead of failing every question.
 const GROUNDING_BACKOFF_MS = 10 * 60 * 1000;
-let groundingBlockedUntil = 0;
+const groundingBlockedUntil = {}; // per key tier
 
 /**
  * Asks Gemini. history = [{role:'user'|'model', text}], oldest first.
@@ -54,15 +61,15 @@ let groundingBlockedUntil = 0;
  */
 async function askDetailed(question, history, signal, overrides) {
   const c = config(overrides);
-  const ground = c.grounding && Date.now() >= groundingBlockedUntil;
+  const ground = c.grounding && Date.now() >= (groundingBlockedUntil[c.tier] || 0);
   const blocked = c.grounding && !ground;
   try {
     const text = await request(c, question, history, signal, ground);
     return { text, model: c.model, grounded: ground, searchRefused: blocked };
   } catch (e) {
     if (!ground || e.status !== 429 || signal?.aborted) throw e;
-    groundingBlockedUntil = Date.now() + GROUNDING_BACKOFF_MS;
-    console.warn('Google Search grounding refused (429); answering without it for 10 minutes');
+    groundingBlockedUntil[c.tier] = Date.now() + GROUNDING_BACKOFF_MS;
+    console.warn(`Google Search grounding refused (429) on the ${c.tier} key; answering without it for 10 minutes`);
     const text = await request(c, question, history, signal, false);
     return { text, model: c.model, grounded: false, searchRefused: true };
   }
@@ -75,11 +82,12 @@ async function ask(question, history, signal, overrides) {
 
 // Text models this key can call, for the settings page (cached 10 minutes).
 const SKIP = /tts|image|audio|live|embedding|banana|lyria|veo|robotics|computer|transcribe|deep-research|antigravity|aqa/i;
-let modelCache = { at: 0, list: [] };
-async function listModels() {
-  if (Date.now() - modelCache.at < 10 * 60 * 1000 && modelCache.list.length) return modelCache.list;
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error('GEMINI_API_KEY is not set');
+const modelCache = {}; // per key tier
+async function listModels(tier = 'free') {
+  const cached = modelCache[tier];
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000 && cached.list.length) return cached.list;
+  const key = keyFor(tier);
+  if (!key) throw new Error(`No ${tier} Gemini API key is set (GEMINI_API_KEY_${tier.toUpperCase()})`);
   const list = [];
   let pageToken = '';
   do {
@@ -95,7 +103,7 @@ async function listModels() {
     pageToken = data.nextPageToken || '';
   } while (pageToken);
   list.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-  modelCache = { at: Date.now(), list };
+  modelCache[tier] = { at: Date.now(), list };
   return list;
 }
 
@@ -163,7 +171,8 @@ async function request(c, question, history, signal, ground) {
 //   unavailable   -> 404/400, e.g. retired for new users
 // The key counts as free-tier if any model comes back "paid".
 const PROBE_TTL_MS = 24 * 60 * 60 * 1000;
-let probe = { at: 0, running: false, results: {}, keyTier: 'unknown' };
+const probes = {}; // per key tier
+const probeFor = (tier) => (probes[tier] ||= { at: 0, running: false, results: {}, keyTier: 'unknown' });
 
 async function probeOne(key, id) {
   const t0 = Date.now();
@@ -193,13 +202,14 @@ async function probeOne(key, id) {
 }
 
 /** Starts a background check of every listed model (unless fresh or running). */
-function startProbe(force) {
-  const key = process.env.GEMINI_API_KEY;
+function startProbe(tier = 'free', force = false) {
+  const key = keyFor(tier);
+  const probe = probeFor(tier);
   if (!key || probe.running || (!force && Date.now() - probe.at < PROBE_TTL_MS)) return;
   probe.running = true;
   (async () => {
     try {
-      const ids = (await listModels()).map((m) => m.id);
+      const ids = (await listModels(tier)).map((m) => m.id);
       const results = {};
       let next = 0;
       const worker = async () => {
@@ -211,9 +221,9 @@ function startProbe(force) {
       };
       await Promise.all(Array.from({ length: 4 }, worker));
       const statuses = Object.values(results).map((r) => r.status);
-      probe = { at: Date.now(), running: false, results,
-        keyTier: statuses.includes('paid') ? 'free' : statuses.includes('ok') ? 'paid' : 'unknown' };
-      console.log(`model check: key tier ${probe.keyTier}, ${statuses.filter((x) => x === 'ok').length}/${ids.length} usable`);
+      Object.assign(probe, { at: Date.now(), running: false, results,
+        keyTier: statuses.includes('paid') ? 'free' : statuses.includes('ok') ? 'paid' : 'unknown' });
+      console.log(`model check (${tier} key): billing ${probe.keyTier === 'paid' ? 'enabled' : probe.keyTier}, ${statuses.filter((x) => x === 'ok').length}/${ids.length} usable`);
     } catch (e) {
       console.warn('model check failed:', e.message);
       probe.running = false;
@@ -221,8 +231,9 @@ function startProbe(force) {
   })();
 }
 
-function probeState() {
+function probeState(tier = 'free') {
+  const probe = probeFor(tier);
   return { checkedAt: probe.at || null, running: probe.running, keyTier: probe.keyTier, results: probe.results };
 }
 
-module.exports = { ask, askDetailed, listModels, startProbe, probeState, forSpeech, config, DEFAULT_SYSTEM };
+module.exports = { ask, askDetailed, listModels, startProbe, probeState, forSpeech, config, keyFor, keysConfigured, DEFAULT_SYSTEM };

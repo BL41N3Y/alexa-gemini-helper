@@ -30,7 +30,7 @@ Follow-up questions work while the session is open (it keeps the last few turns)
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GEMINI_API_KEY` | (required) | Google AI Studio API key |
+| `GEMINI_API_KEY_FREE` / `GEMINI_API_KEY_PAID` | free required | Google AI Studio keys; the settings page picks which one (free by default) |
 | `ALEXA_SKILL_ID` | (required) | `amzn1.ask.skill.…` id of your skill |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Any Gemini model id |
 | `GEMINI_GROUNDING` | `true` | Google Search grounding |

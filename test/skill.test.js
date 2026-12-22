@@ -1,12 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-process.env.GEMINI_API_KEY = 'test-key';
+process.env.GEMINI_API_KEY_FREE = 'free-key';
+process.env.GEMINI_API_KEY_PAID = 'paid-key';
+let lastKey;
 const SKILL = 'amzn1.ask.skill.test';
 let lastBody;
 let lastSystem;
 global.fetch = async (url, opts) => {
-  lastBody = JSON.parse(opts.body);
+  lastBody = JSON.parse(opts.body); lastKey = opts.headers['x-goog-api-key'];
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '**Paris** is the capital.' }] } }] }) };
 };
 const { buildSkill } = require('../src/skill');
@@ -60,4 +62,14 @@ test('falls back to no grounding when search is refused with 429', async () => {
   assert.match(r.response.outputSpeech.ssml, /Paris\./);
   await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of Spain')));
   assert.deepEqual(calls, [true, false, false]);
+});
+
+test('uses the free key by default and the paid key when chosen', async () => {
+  const gemini = require('../src/gemini');
+  global.fetch = async (url, opts) => { lastKey = opts.headers['x-goog-api-key'];
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) }; };
+  await gemini.ask('q', [], null, { grounding: false });
+  assert.equal(lastKey, 'free-key');
+  await gemini.ask('q', [], null, { grounding: false, apiKey: 'paid' });
+  assert.equal(lastKey, 'paid-key');
 });

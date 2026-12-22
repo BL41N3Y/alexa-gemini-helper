@@ -9,6 +9,7 @@ const bool = (v, d) => (v === undefined || v === '' ? d : String(v).toLowerCase(
 
 // key: [env var, type, default, min, max]
 const FIELDS = {
+  apiKey: ['GEMINI_KEY_TIER', 'choice', 'free', ['free', 'paid']],
   model: ['GEMINI_MODEL', 'string', 'gemini-flash-latest'],
   grounding: ['GEMINI_GROUNDING', 'bool', true],
   thinkingBudget: ['GEMINI_THINKING_BUDGET', 'optint', '0', -1, 24576],
@@ -25,6 +26,7 @@ const FIELDS = {
 function coerce(key, v) {
   const [, type, def, min, max] = FIELDS[key];
   switch (type) {
+    case 'choice': return min.includes(String(v)) ? String(v) : def;
     case 'bool': return bool(v, def);
     case 'int': case 'float': {
       const n = type === 'int' ? parseInt(v, 10) : parseFloat(v);

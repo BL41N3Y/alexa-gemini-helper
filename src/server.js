@@ -7,7 +7,7 @@ const gemini = require('./gemini');
 
 const PORT = Number(process.env.PORT || 3000);
 const SKILL_ID = (process.env.ALEXA_SKILL_ID || '').trim();
-const hasKey = Boolean(process.env.GEMINI_API_KEY);
+const hasKey = Boolean(gemini.keyFor('free') || process.env.GEMINI_API_KEY_PAID);
 
 const app = express();
 app.disable('x-powered-by');
@@ -43,14 +43,16 @@ api.get('/state', (_req, res) => res.json({
   info: {
     invocationName: process.env.INVOCATION_NAME || 'gemini assistant',
     geminiKey: hasKey,
+    keys: gemini.keysConfigured(),
     skillId: Boolean(SKILL_ID),
   },
 }));
 api.get('/models', async (req, res) => {
+  const tier = req.query.key === 'paid' ? 'paid' : 'free';
   try {
-    const models = await gemini.listModels();
-    gemini.startProbe(req.query.recheck === '1');
-    res.json({ models, check: gemini.probeState() });
+    const models = await gemini.listModels(tier);
+    gemini.startProbe(tier, req.query.recheck === '1');
+    res.json({ tier, models, check: gemini.probeState(tier) });
   } catch (e) { res.status(502).json({ error: e.message }); }
 });
 api.post('/test', sameOrigin, async (req, res) => {
@@ -70,7 +72,7 @@ api.post('/test', sameOrigin, async (req, res) => {
 });
 api.post('/save', sameOrigin, (req, res) => {
   const saved = settings.save(req.body?.settings || {});
-  console.log(`settings saved: model=${saved.model} grounding=${saved.grounding}`);
+  console.log(`settings saved: key=${saved.apiKey} model=${saved.model} grounding=${saved.grounding}`);
   res.json({ settings: saved });
 });
 api.post('/reset', sameOrigin, (_req, res) => res.json({ settings: settings.reset() }));
