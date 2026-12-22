@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__NAME__ settings</title>
+<link rel="icon" type="image/png" href="__BASE__/icon.png">
+<link rel="apple-touch-icon" href="__BASE__/icon.png">
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#5f6b7a; --line:#dfe3e8;
+          --accent:#1a73e8; --ok:#188038; --warn:#b06000; --bad:#c5221f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1b1f25; --text:#e8eaed; --muted:#9aa4b0;
+          --line:#2d333b; --accent:#8ab4f8; --ok:#81c995; --warn:#fdd663; --bad:#f28b82; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0; }
+  .brand { display:flex; align-items:center; gap:14px; margin: 0 0 8px; }
+  .brand img { width:56px; height:56px; border-radius:50%; box-shadow: 0 1px 4px rgba(0,0,0,.18); flex:none; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label { display:block; font-weight:600; margin: 14px 0 4px; }
+  label:first-of-type { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 3px; }
+  input[type=text], input[type=number], select, textarea { width:100%; padding:8px 10px; border:1px solid var(--line);
+    border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:600; margin-top:14px; }
+  .check input { margin-top: 4px; }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:9px 16px; border:1px solid var(--line);
+    background:var(--card); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#111; } }
+  button:disabled { opacity:.5; cursor:default; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .status { font-size: 14px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .answer { white-space: pre-wrap; background: var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:12px; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; margin-right:6px; }
+  .dirty { color: var(--warn); font-size: 13px; }
+  .hide { display:none !important; }
+  .linkish { background:none; border:none; color:var(--accent); padding:0; font-weight:500; font-size:13px; }
+  .person { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+  .person:first-of-type { border-top:none; padding-top:0; margin-top:0; }
+  .person .top { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:baseline; }
+  .person .who { font-weight:700; font-size:16px; }
+  .grid3 { display:grid; grid-template-columns: 1fr 1.4fr 1.6fr auto; gap:8px; align-items:center; margin-bottom:8px; }
+  @media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } }
+  .devs { margin-top:10px; }
+  .dev { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-top:6px; background:var(--bg); }
+  .dev .dn { font-weight:600; } .dev .dt { color:var(--muted); font-size:13px; }
+  .dev input { flex:1; min-width:140px; }
+  .small { padding:5px 10px; font-size:13px; }
+  code { font-size:13px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:1px 5px; word-break:break-all; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="__BASE__/icon.png" alt="" width="56" height="56"><h1>__NAME__</h1></div>
+  <p class="sub">Plays each person's own Spotify on the Echo devices assigned to them, so different rooms can play different accounts at once.</p>
+
+  <section class="card" id="setup"></section>
+
+  <section class="card">
+    <h2>People</h2>
+    <div id="people"></div>
+    <div class="actions" style="margin-top:14px"><button type="button" id="edit">Edit people</button><span class="status" id="pstatus"></span></div>
+  </section>
+
+  <section class="card hide" id="editor">
+    <h2>Edit people</h2>
+    <p class="hint">Name as you'd say it, plus the Spotify user ID and email you expect, so a wrong sign-in is caught. Removing a person forgets their Spotify sign-in.</p>
+    <div id="rows"></div>
+    <div class="actions"><button type="button" id="add">Add person</button><button type="button" class="primary" id="savePeople">Save</button><button type="button" id="cancel">Cancel</button></div>
+  </section>
+
+  <section class="card">
+    <h2>How the test works</h2>
+    <p class="hint" style="font-size:14px">Connect a person, then <b>Show devices</b>. An Echo only appears if Spotify lets that person's account play on it.
+      Pick an Echo and press <b>Play</b> (with a song name, or empty to resume what they had on). If each person can play on the Echos,
+      the Alexa part can be built: each Echo gets assigned to a person, and "Alexa, ask __NAME__ to play …" plays from that person's account.</p>
+  </section>
+</main>
+<script>
+const BASE = '__BASE__';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+async function api(p, body) {
+  const r = await fetch(`${BASE}/settings/api/${p}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `${r.status} from ${p}`);
+  return j;
+}
+let state = null;
+async function load() {
+  state = await api('state');
+  $('setup').innerHTML = `<h2>Setup</h2>
+    <div>${state.configured ? '<span class="ok">✓</span> Spotify developer app keys are set.' : '<span class="bad">✗</span> SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET are missing.'}</div>
+    <div class="hint" style="margin-top:6px">In the Spotify developer app: add this <b>Redirect URI</b> <code>${esc(state.redirect)}</code>,
+      tick <b>Web API</b>, and add each person's Spotify email under <b>User Management</b> (Development mode only lets listed users sign in, and needs Premium).</div>
+    <div style="margin-top:6px">${state.skillId ? '<span class="ok">✓</span> Alexa skill linked.' : '<span class="muted">Alexa skill: not created yet (comes after this test).</span>'}</div>`;
+  renderPeople();
+}
+function renderPeople() {
+  const box = $('people');
+  if (!state.people.length) { box.innerHTML = '<p class="hint">No people yet. Use <b>Edit people</b> to add them.</p>'; return; }
+  box.innerHTML = '';
+  for (const p of state.people) {
+    const d = document.createElement('div'); d.className = 'person';
+    const acct = p.account;
+    const status = !p.connected ? '<span class="warn">Not connected</span>'
+      : `<span class="${p.matches === false ? 'bad' : 'ok'}">Connected as ${esc(acct.name)}</span> <span class="hint">(${esc(acct.id)} · ${esc(acct.product || '?')}${acct.email ? ` · ${esc(acct.email)}` : ''})</span>`
+        + (p.matches === false ? ` <span class="bad">— expected ${esc(p.spotifyId)}</span>` : '');
+    d.innerHTML = `<div class="top"><span class="who">${esc(p.name)}</span><span>${status}</span></div>
+      <div class="hint">Expected: ${esc(p.spotifyId || 'any account')}${p.email ? ` · ${esc(p.email)}` : ''}</div>
+      <div class="actions" style="margin-top:8px">
+        <button type="button" class="small primary" data-a="connect">${p.connected ? 'Reconnect' : 'Connect'} here</button>
+        <button type="button" class="small" data-a="invite">Copy sign-in link for ${esc(p.name)}</button>
+        ${p.connected ? '<button type="button" class="small" data-a="devices">Show devices</button><button type="button" class="small" data-a="disconnect">Disconnect</button>' : ''}
+        <span class="status" data-s></span></div>
+      <div class="devs"></div>`;
+    const say = (h) => { d.querySelector('[data-s]').innerHTML = h; };
+    d.querySelector('[data-a=connect]').onclick = async () => {
+      try { const { url } = await api('invite', { pid: p.id }); window.open(url, '_blank'); say('Finish signing in in the new tab, then <a href="#" onclick="load();return false">refresh</a>.'); }
+      catch (e) { say(`<span class="bad">${esc(e.message)}</span>`); }
+    };
+    d.querySelector('[data-a=invite]').onclick = async () => {
+      try { const { url } = await api('invite', { pid: p.id });
+        try { await navigator.clipboard.writeText(url); say('<span class="ok">Link copied</span> (valid 7 days, works once). Send it to them to open on their phone.'); }
+        catch { say(`Send this link (valid 7 days, works once): <code>${esc(url)}</code>`); } }
+      catch (e) { say(`<span class="bad">${esc(e.message)}</span>`); }
+    };
+    const dis = d.querySelector('[data-a=disconnect]');
+    if (dis) dis.onclick = async () => { if (!confirm(`Forget ${p.name}'s Spotify sign-in?`)) return; state.people = (await api('disconnect', { pid: p.id })).people; renderPeople(); };
+    const dv = d.querySelector('[data-a=devices]');
+    if (dv) dv.onclick = () => showDevices(p, d.querySelector('.devs'), say);
+    box.appendChild(d);
+  }
+}
+async function showDevices(p, box, say) {
+  say('Asking Spotify…');
+  try {
+    const { devices } = await api(`devices?pid=${encodeURIComponent(p.id)}`);
+    say(`${devices.length} device${devices.length === 1 ? '' : 's'} visible to ${esc(p.name)}'s Spotify.${devices.length ? '' : ' Open Spotify on a phone or Echo and try again.'}`);
+    box.innerHTML = '';
+    for (const dev of devices) {
+      const row = document.createElement('div'); row.className = 'dev';
+      row.innerHTML = `<span class="dn">${esc(dev.name)}</span><span class="dt">${esc(dev.type)}${dev.is_active ? ' · playing/active' : ''}${dev.is_restricted ? ' · restricted (no remote control)' : ''}${dev.volume_percent != null ? ` · vol ${dev.volume_percent}%` : ''}</span>
+        <input type="text" placeholder="Song (or empty to resume)"><button type="button" class="small primary">Play</button><button type="button" class="small">Pause</button><span class="status"></span>`;
+      const [play, pause] = row.querySelectorAll('button'); const st = row.querySelector('.status'); const q = row.querySelector('input');
+      play.onclick = async () => { st.textContent = '…'; try { const r = await api('play', { pid: p.id, deviceId: dev.id, query: q.value }); st.innerHTML = `<span class="ok">Playing ${esc(r.playing)}</span>`; } catch (e) { st.innerHTML = `<span class="bad">${esc(e.message)}</span>`; } };
+      pause.onclick = async () => { st.textContent = '…'; try { await api('pause', { pid: p.id, deviceId: dev.id }); st.innerHTML = '<span class="ok">Paused</span>'; } catch (e) { st.innerHTML = `<span class="bad">${esc(e.message)}</span>`; } };
+      box.appendChild(row);
+    }
+  } catch (e) { say(`<span class="bad">${esc(e.message)}</span>`); }
+}
+// --- people editor ---
+function row(p = {}) {
+  const d = document.createElement('div'); d.className = 'grid3'; d.dataset.id = p.id || '';
+  d.innerHTML = `<input type="text" placeholder="Name" value="${esc(p.name || '')}"><input type="text" placeholder="Spotify user ID" value="${esc(p.spotifyId || '')}">
+    <input type="text" placeholder="Spotify email" value="${esc(p.email || '')}"><button type="button" class="small">Remove</button>`;
+  d.querySelector('button').onclick = () => d.remove();
+  $('rows').appendChild(d);
+}
+$('edit').onclick = () => { $('rows').innerHTML = ''; (state.people.length ? state.people : [{}]).forEach(row); $('editor').classList.remove('hide'); };
+$('add').onclick = () => row();
+$('cancel').onclick = () => $('editor').classList.add('hide');
+$('savePeople').onclick = async () => {
+  const people = [...$('rows').children].map((d) => { const [n, i, e] = d.querySelectorAll('input'); return { id: d.dataset.id, name: n.value, spotifyId: i.value, email: e.value }; });
+  try { state.people = (await api('people', { people })).people; $('editor').classList.add('hide'); renderPeople(); $('pstatus').innerHTML = '<span class="ok">Saved.</span>'; }
+  catch (e) { $('pstatus').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+};
+window.load = load;
+load().catch((e) => { $('setup').innerHTML = `<span class="bad">Could not load: ${esc(e.message)}</span>`; });
+</script>
+</body>
+</html>

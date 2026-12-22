@@ -2,10 +2,10 @@
   "name": "alexa-gemini-helper",
   "version": "1.0.0",
   "description": "Self-hosted Alexa custom skill that answers questions with Google Gemini.",
-  "main": "src/server.js",
+  "main": "src/main.js",
   "private": true,
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node src/main.js",
     "model": "node scripts/build-model.js",
     "test": "node --test test/*.test.js"
   },

@@ -28,7 +28,7 @@
 <body>
 <main>
   <div class="brand"><img src="/settings/icon.png" alt=""><h1>Alexa skills</h1></div>
-  <p class="lead">Self-hosted Alexa skills on this server. Pick one to change its model and settings, or to test answers.</p>
+  <p class="lead">Self-hosted Alexa skills on this server. Pick one to change its settings or test it.</p>
   <div class="grid" id="grid"></div>
 </main>
 <script>
@@ -42,9 +42,9 @@ for (const slug of SKILLS) {
   grid.appendChild(a);
   fetch(`/${slug}/info`).then((r) => r.ok ? r.json() : Promise.reject(new Error(r.status))).then((i) => {
     a.querySelector('.name').textContent = i.name;
-    const engine = i.provider === 'llama' ? 'local model (llama.cpp)' : 'Google Gemini';
+    const what = i.summary || `Answers with ${i.provider === 'llama' ? 'local model (llama.cpp)' : 'Google Gemini'}`;
     a.classList.add(i.configured ? 'ok' : 'bad');
-    a.querySelector('.meta').innerHTML = `<span class="dot"></span>"Alexa, ask ${esc(i.invocation)} …"<br>Answers with ${engine}${i.configured ? '' : ' · not fully configured'}`;
+    a.querySelector('.meta').innerHTML = `<span class="dot"></span>"Alexa, ask ${esc(i.invocation)} …"<br>${esc(what)}${i.configured ? '' : ' · not fully configured'}`;
   }).catch(() => { a.classList.add('bad'); a.querySelector('.meta').innerHTML = '<span class="dot"></span>Not responding'; });
 }
 </script>
