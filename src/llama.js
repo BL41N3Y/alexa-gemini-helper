@@ -74,9 +74,14 @@ async function chat(model, messages, { maxTokens, temperature, signal }) {
     err.status = res.status;
     throw err;
   }
-  // Drop reasoning models' <think> blocks; they're not meant to be spoken.
-  const text = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
-  if (!text) throw new Error(`llama returned no text (${data.choices?.[0]?.finish_reason || 'empty'})`);
+  // Drop reasoning models' <think> blocks and any tool-call markup (LFM2.5
+  // sometimes tries to call its own search tool); neither is meant to be spoken.
+  const text = (data.choices?.[0]?.message?.content || '')
+    .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
+    .replace(/<\|tool_call_start\|>[\s\S]*?(<\|tool_call_end\|>|$)/g, '')
+    .replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g, '')
+    .trim();
+  if (!text) throw new Error(`llama returned no spoken text (${data.choices?.[0]?.message?.tool_calls ? 'tool call' : data.choices?.[0]?.finish_reason || 'empty'})`);
   return { text, timings: data.timings || {}, usage: data.usage || {} };
 }
 
