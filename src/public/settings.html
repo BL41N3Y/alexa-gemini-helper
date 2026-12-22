@@ -144,8 +144,9 @@ function ensureOption(id) {
 }
 function markDirty() {
   if (!state) return;
-  const now = JSON.stringify(collect()), saved = JSON.stringify(normalise(state.settings));
-  $('status').innerHTML = now === saved ? '' : '<span class="dirty">Unsaved changes</span>';
+  const now = collect(), saved = normalise(state.settings);
+  const same = FIELDS.every((k) => String(now[k]) === String(saved[k]));
+  $('status').innerHTML = same ? '' : '<span class="dirty">Unsaved changes</span>';
 }
 function normalise(s) { const c = { ...s }; if ((c.systemPrompt || '').trim() === defaultPrompt.trim()) c.systemPrompt = '';
   for (const k of ['temperature','maxTokens','timeoutMs','maxHistoryTurns']) c[k] = String(c[k]); return c; }
