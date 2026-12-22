@@ -29,7 +29,8 @@ const model = {
   },
 };
 
-const out = path.join(__dirname, '..', 'skill-package', 'interactionModels', 'custom');
+const pkg = process.argv[3] || 'skill-package';
+const out = path.join(__dirname, '..', pkg, 'interactionModels', 'custom');
 fs.mkdirSync(out, { recursive: true });
 for (const locale of ['en-AU', 'en-US', 'en-GB']) {
   fs.writeFileSync(path.join(out, `${locale}.json`), JSON.stringify(model, null, 2) + '\n');

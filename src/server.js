@@ -3,11 +3,11 @@ const { ExpressAdapter } = require('ask-sdk-express-adapter');
 const path = require('path');
 const { buildSkill } = require('./skill');
 const settings = require('./settings');
-const gemini = require('./gemini');
+const gemini = require('./brain');
 
 const PORT = Number(process.env.PORT || 3000);
 const SKILL_ID = (process.env.ALEXA_SKILL_ID || '').trim();
-const hasKey = Boolean(gemini.keyFor('free') || process.env.GEMINI_API_KEY_PAID);
+const hasKey = gemini.PROVIDER === 'llama' ? true : Boolean(gemini.keyFor('free') || process.env.GEMINI_API_KEY_PAID);
 
 const app = express();
 app.disable('x-powered-by');
@@ -41,7 +41,9 @@ api.get('/state', (_req, res) => res.json({
   defaults: settings.defaults(),
   defaultSystemPrompt: gemini.DEFAULT_SYSTEM,
   info: {
-    invocationName: process.env.INVOCATION_NAME || 'gemini assistant',
+    provider: gemini.PROVIDER,
+    name: gemini.META.name,
+    invocationName: gemini.META.invocation,
     geminiKey: hasKey,
     keys: gemini.keysConfigured(),
     skillId: Boolean(SKILL_ID),
@@ -72,6 +74,7 @@ api.post('/test', sameOrigin, async (req, res) => {
 });
 api.post('/save', sameOrigin, (req, res) => {
   const saved = settings.save(req.body?.settings || {});
+  if (gemini.PROVIDER === 'llama') { gemini.keepWarm(saved.keepWarm); if (saved.keepWarm) gemini.preload(saved.model).catch(() => {}); }
   console.log(`settings saved: key=${saved.apiKey} model=${saved.model} grounding=${saved.grounding}`);
   res.json({ settings: saved });
 });
@@ -92,6 +95,8 @@ if (SKILL_ID) {
   app.post('/alexa', (_req, res) => res.status(503).json({ error: 'ALEXA_SKILL_ID is not configured' }));
 }
 
+if (gemini.PROVIDER === 'llama') gemini.keepWarm(settings.get().keepWarm);
+
 app.listen(PORT, () => {
-  console.log(`gemini-helper listening on :${PORT} (skill id: ${SKILL_ID ? 'set' : 'MISSING'}, gemini key: ${hasKey ? 'set' : 'MISSING'})`);
+  console.log(`${gemini.META.name} (${gemini.PROVIDER}) listening on :${PORT} (skill id: ${SKILL_ID ? 'set' : 'MISSING'}, gemini key: ${hasKey ? 'set' : 'MISSING'})`);
 });

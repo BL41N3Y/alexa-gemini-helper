@@ -26,6 +26,22 @@ Follow-up questions work while the session is open (it keeps the last few turns)
 - Alexa waits about 8 seconds. If Gemini is slow the skill says "One moment"
   (progressive response) and gives up at `GEMINI_TIMEOUT_MS`.
 
+## Two skills, one codebase
+
+`PROVIDER` picks the backend, so the same image runs two Alexa skills:
+
+| | Gemini Assistant | Local Assistant |
+|---|---|---|
+| `PROVIDER` | `gemini` (default) | `llama` |
+| Answers from | Google Gemini API | llama.cpp server (OpenAI-compatible, router mode) |
+| Invocation | "gemini assistant" | "local assistant" |
+| Skill package | `skill-package/` | `skill-package-local/` |
+| Extra env | `GEMINI_API_KEY_FREE`, `GEMINI_API_KEY_PAID` | `LLAMA_URL`, `LLAMA_API_KEY`, `MODEL` |
+
+In llama mode the settings page lists the server's models, can test every
+model in turn (cold-load time, warm answer time, tokens/s; this unloads the
+model other apps are using), and can keep the chosen model loaded.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |

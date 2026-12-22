@@ -1,13 +1,13 @@
 const Alexa = require('ask-sdk-core');
-const gemini = require('./gemini');
+const brain = require('./brain');
 const { carrierFor } = require('./carriers');
 const settings = require('./settings');
 
 const THINKING_NOTICE_MS = Number(process.env.THINKING_NOTICE_MS || 2500);
 const REPROMPT = 'Anything else?';
-// A short chime before each Gemini answer, so it's obvious the skill (not
+// A short chime before each answer, so it's obvious the skill (not
 // Alexa itself) is answering. Turned off with the chime setting.
-const CHIME_SSML = '<audio src="soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_neutral_response_01"/> ';
+const CHIME_SSML = `<audio src="${brain.META.chime}"/> `;
 
 const escapeSsml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -48,16 +48,16 @@ function show(handlerInput, builder, q, a) {
   if (hasScreen(handlerInput)) {
     builder.addDirective({
       type: 'Alexa.Presentation.APL.RenderDocument',
-      token: 'geminiAnswer',
+      token: 'assistantAnswer',
       document: APL_DOC,
       datasources: { payload: { q, a } },
     });
   } else {
-    builder.withSimpleCard('Gemini', `${q}\n\n${a}`);
+    builder.withSimpleCard(brain.META.name, `${q}\n\n${a}`);
   }
 }
 
-/** Says "one moment" if Gemini is slow; failures here are not fatal. */
+/** Says "one moment" if the model is slow; failures here are not fatal. */
 function progressive(handlerInput, speech) {
   try {
     const client = handlerInput.serviceClientFactory.getDirectiveServiceClient();
@@ -83,16 +83,18 @@ async function answer(handlerInput, question) {
   const t0 = Date.now();
   let reply;
   try {
-    reply = gemini.forSpeech(await gemini.ask(question, history, ctl.signal));
+    reply = brain.forSpeech(await brain.ask(question, history, ctl.signal));
     console.log(`answered in ${Date.now() - t0} ms (${question.length} chars in, ${reply.length} out)`);
   } catch (e) {
     const timedOut = ctl.signal.aborted;
-    console.error(`gemini error after ${Date.now() - t0} ms:`, e.message);
+    console.error(`${brain.PROVIDER} error after ${Date.now() - t0} ms:`, e.message);
     const speech = timedOut
-      ? 'Sorry, Gemini took too long to answer. Try asking a shorter question.'
+      ? (brain.PROVIDER === 'llama'
+        ? 'Sorry, the local model took too long. It may still be loading, so try again in a few seconds.'
+        : 'Sorry, Gemini took too long to answer. Try asking a shorter question.')
       : /spending cap|quota|429/i.test(e.message)
         ? "Gemini Assistant here, but Google says this project's Gemini spending cap or quota has been reached. Check the spend settings in Google A I Studio."
-        : 'Sorry, Gemini Assistant could not reach Gemini just then. Please try again.';
+        : `Sorry, ${brain.META.name} could not reach ${brain.META.short} just then. Please try again.`;
     return rb.speak(speech).reprompt(REPROMPT).getResponse();
   } finally {
     clearTimeout(deadline);
@@ -119,7 +121,7 @@ const AskHandler = {
     const name = Alexa.getIntentName(h.requestEnvelope);
     const query = (Alexa.getSlotValue(h.requestEnvelope, 'query') || '').trim();
     if (!query) {
-      return h.responseBuilder.speak('What would you like to ask Gemini?').reprompt('What would you like to ask?').getResponse();
+      return h.responseBuilder.speak(`What would you like to ask ${brain.META.name}?`).reprompt('What would you like to ask?').getResponse();
     }
     const question = [carrierFor(name), query].filter(Boolean).join(' ');
     return answer(h, question);
@@ -129,8 +131,8 @@ const AskHandler = {
 const LaunchHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
   handle: (h) => h.responseBuilder
-    .speak('Gemini here. What would you like to know?')
-    .reprompt('What would you like to ask Gemini?')
+    .speak(`${brain.META.name} here. What would you like to know?`)
+    .reprompt('What would you like to ask?')
     .getResponse(),
 };
 

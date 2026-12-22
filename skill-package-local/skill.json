@@ -1,0 +1,139 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://local.craigblain.dev/alexa",
+          "sslCertificateType": "Wildcard"
+        },
+        "regions": {
+          "NA": {
+            "endpoint": {
+              "uri": "https://local.craigblain.dev/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          },
+          "EU": {
+            "endpoint": {
+              "uri": "https://local.craigblain.dev/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          },
+          "FE": {
+            "endpoint": {
+              "uri": "https://local.craigblain.dev/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          }
+        },
+        "interfaces": [
+          {
+            "type": "ALEXA_PRESENTATION_APL",
+            "supportedViewports": [
+              {
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "minWidth": 960,
+                "maxWidth": 1920,
+                "minHeight": 480,
+                "maxHeight": 1280
+              },
+              {
+                "mode": "HUB",
+                "shape": "ROUND",
+                "minWidth": 480,
+                "maxWidth": 480,
+                "minHeight": 480,
+                "maxHeight": 480
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "publishingInformation": {
+      "category": "KNOWLEDGE_AND_TRIVIA",
+      "isAvailableWorldwide": true,
+      "distributionCountries": [],
+      "locales": {
+        "en-AU": {
+          "name": "Local Assistant",
+          "summary": "Ask a private AI model running on my own home server. Answers are short and spoken, nothing goes to a cloud AI service, and it remembers follow-ups.",
+          "description": "Local Assistant answers your questions with an open-source AI model (such as Qwen, Llama or Granite) running on a private home server through llama.cpp, instead of a cloud AI service.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Local Assistant why is the sky blue?\"\n- Or start a conversation: \"Alexa, open Local Assistant\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open; the assistant remembers the last few questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know the local model (not Alexa) is answering.\n- Answers are short, usually one to three sentences.\n- The model has no internet access, so it can't tell you today's weather, news or scores.\n- Only one model fits in the server's memory at a time. If another app has just used a different model, the first question can take longer while it loads, and may time out; ask again a few seconds later.\n\nHow it works:\nThe skill runs on a self-hosted web service that checks every request genuinely comes from Alexa, then sends your question (and the conversation so far) to the local llama.cpp server on the same machine. Your questions are not sent to any third-party AI service. The service's log records the question text and timings for troubleshooting.\n\nLocal Assistant is a personal, unofficial project and is not affiliated with or endorsed by Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Local Assistant why is the sky blue",
+            "Alexa, open Local Assistant",
+            "Alexa, ask Local Assistant to suggest a dinner with chicken and rice"
+          ],
+          "keywords": [
+            "local",
+            "private",
+            "llama",
+            "ai",
+            "assistant",
+            "questions",
+            "self-hosted"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        },
+        "en-US": {
+          "name": "Local Assistant",
+          "summary": "Ask a private AI model running on my own home server. Answers are short and spoken, nothing goes to a cloud AI service, and it remembers follow-ups.",
+          "description": "Local Assistant answers your questions with an open-source AI model (such as Qwen, Llama or Granite) running on a private home server through llama.cpp, instead of a cloud AI service.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Local Assistant why is the sky blue?\"\n- Or start a conversation: \"Alexa, open Local Assistant\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open; the assistant remembers the last few questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know the local model (not Alexa) is answering.\n- Answers are short, usually one to three sentences.\n- The model has no internet access, so it can't tell you today's weather, news or scores.\n- Only one model fits in the server's memory at a time. If another app has just used a different model, the first question can take longer while it loads, and may time out; ask again a few seconds later.\n\nHow it works:\nThe skill runs on a self-hosted web service that checks every request genuinely comes from Alexa, then sends your question (and the conversation so far) to the local llama.cpp server on the same machine. Your questions are not sent to any third-party AI service. The service's log records the question text and timings for troubleshooting.\n\nLocal Assistant is a personal, unofficial project and is not affiliated with or endorsed by Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Local Assistant why is the sky blue",
+            "Alexa, open Local Assistant",
+            "Alexa, ask Local Assistant to suggest a dinner with chicken and rice"
+          ],
+          "keywords": [
+            "local",
+            "private",
+            "llama",
+            "ai",
+            "assistant",
+            "questions",
+            "self-hosted"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        },
+        "en-GB": {
+          "name": "Local Assistant",
+          "summary": "Ask a private AI model running on my own home server. Answers are short and spoken, nothing goes to a cloud AI service, and it remembers follow-ups.",
+          "description": "Local Assistant answers your questions with an open-source AI model (such as Qwen, Llama or Granite) running on a private home server through llama.cpp, instead of a cloud AI service.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Local Assistant why is the sky blue?\"\n- Or start a conversation: \"Alexa, open Local Assistant\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open; the assistant remembers the last few questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know the local model (not Alexa) is answering.\n- Answers are short, usually one to three sentences.\n- The model has no internet access, so it can't tell you today's weather, news or scores.\n- Only one model fits in the server's memory at a time. If another app has just used a different model, the first question can take longer while it loads, and may time out; ask again a few seconds later.\n\nHow it works:\nThe skill runs on a self-hosted web service that checks every request genuinely comes from Alexa, then sends your question (and the conversation so far) to the local llama.cpp server on the same machine. Your questions are not sent to any third-party AI service. The service's log records the question text and timings for troubleshooting.\n\nLocal Assistant is a personal, unofficial project and is not affiliated with or endorsed by Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Local Assistant why is the sky blue",
+            "Alexa, open Local Assistant",
+            "Alexa, ask Local Assistant to suggest a dinner with chicken and rice"
+          ],
+          "keywords": [
+            "local",
+            "private",
+            "llama",
+            "ai",
+            "assistant",
+            "questions",
+            "self-hosted"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        }
+      },
+      "testingInstructions": "Say: Alexa, ask Local Assistant what is the capital of France. Expect a chime then a short answer from the local model."
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "en-AU": {},
+        "en-US": {},
+        "en-GB": {}
+      }
+    }
+  }
+}

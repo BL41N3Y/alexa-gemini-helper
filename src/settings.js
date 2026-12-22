@@ -10,7 +10,7 @@ const bool = (v, d) => (v === undefined || v === '' ? d : String(v).toLowerCase(
 // key: [env var, type, default, min, max]
 const FIELDS = {
   apiKey: ['GEMINI_KEY_TIER', 'choice', 'free', ['free', 'paid']],
-  model: ['GEMINI_MODEL', 'string', 'gemini-flash-latest'],
+  model: ['MODEL|GEMINI_MODEL', 'string', (process.env.PROVIDER || '').toLowerCase() === 'llama' ? 'qwen2.5-1.5b' : 'gemini-flash-latest'],
   grounding: ['GEMINI_GROUNDING', 'bool', true],
   thinkingBudget: ['GEMINI_THINKING_BUDGET', 'optint', '0', -1, 24576],
   maxTokens: ['GEMINI_MAX_TOKENS', 'int', 400, 50, 2048],
@@ -21,6 +21,7 @@ const FIELDS = {
   chime: ['CHIME', 'bool', true],
   systemPrompt: ['SYSTEM_PROMPT', 'text', ''],
   userContext: ['USER_CONTEXT', 'text', ''],
+  keepWarm: ['KEEP_WARM', 'bool', false],
 };
 
 function coerce(key, v) {
@@ -46,7 +47,10 @@ function coerce(key, v) {
 
 function defaults() {
   const out = {};
-  for (const [k, [env]] of Object.entries(FIELDS)) out[k] = coerce(k, process.env[env]);
+  for (const [k, [env]] of Object.entries(FIELDS)) {
+    const name = env.split('|').find((e) => process.env[e] !== undefined);
+    out[k] = coerce(k, name ? process.env[name] : undefined);
+  }
   return out;
 }
 
