@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { CARRIERS, intentName } = require('../src/carriers');
 
-const invocationName = (process.argv[2] || process.env.INVOCATION_NAME || 'gemini').toLowerCase();
+const invocationName = (process.argv[2] || process.env.INVOCATION_NAME || 'gemini helper').toLowerCase();
 
 const model = {
   interactionModel: {

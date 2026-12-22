@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "gemini",
+      "invocationName": "gemini helper",
       "intents": [
         {
           "name": "AskWhatIntent",
