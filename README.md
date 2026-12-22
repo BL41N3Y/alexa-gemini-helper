@@ -56,6 +56,16 @@ Follow-up questions work while the session is open (it keeps the last few turns)
 6. **Test** tab: set testing to **Development**. The skill now works on every
    Echo signed in to the same Amazon account; no certification needed.
 
+## Skill package
+
+`skill-package/` holds the full skill: `skill.json` (endpoint, APL interface,
+store listing; no permissions are requested), the interaction models, and
+`assets/icon-108.png` + `assets/icon-512.png` (not committed; supply your own).
+Import it with the ASK CLI: `ask smapi create-upload-url`, PUT the zipped
+folder contents to that URL, then `ask smapi import-skill-package -s <skill id>
+--location <url>`. The endpoint's certificate type is `Wildcard` because the
+host is served behind a `*.example.com` certificate.
+
 ## Development
 
     npm install

@@ -1,0 +1,128 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "sslCertificateType": "Wildcard",
+          "uri": "https://alexa.craigblain.dev/alexa"
+        },
+        "interfaces": [
+          {
+            "type": "ALEXA_PRESENTATION_APL",
+            "supportedViewports": [
+              {
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "minWidth": 960,
+                "maxWidth": 1920,
+                "minHeight": 480,
+                "maxHeight": 1280
+              },
+              {
+                "mode": "HUB",
+                "shape": "ROUND",
+                "minWidth": 480,
+                "maxWidth": 480,
+                "minHeight": 480,
+                "maxHeight": 480
+              }
+            ]
+          }
+        ],
+        "locales": {},
+        "regions": {
+          "NA": {
+            "endpoint": {
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/alexa"
+            }
+          },
+          "EU": {
+            "endpoint": {
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/alexa"
+            }
+          },
+          "FE": {
+            "endpoint": {
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/alexa"
+            }
+          }
+        }
+      }
+    },
+    "publishingInformation": {
+      "category": "KNOWLEDGE_AND_TRIVIA",
+      "isAvailableWorldwide": true,
+      "distributionCountries": [],
+      "locales": {
+        "en-AU": {
+          "name": "Gemini Helper",
+          "summary": "Ask Google Gemini anything through Alexa. Gemini answers in a few spoken sentences, using Google Search for up-to-date facts, and remembers follow-up questions.",
+          "description": "Gemini Helper passes your questions to Google's Gemini AI model and reads the answer back to you.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Gemini Helper what's a good dinner with chicken and rice?\"\n- Or start a conversation: \"Alexa, open Gemini Helper\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open, for example \"what about Italy?\". Gemini remembers the last four questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know Gemini (not Alexa) is answering.\n- Answers are kept short for speaking, usually one to three sentences. Ask for more detail if you want it.\n- Gemini uses Google Search for current information such as news, sport and weather.\n- If Gemini takes more than a few seconds, Alexa says \"One moment\". Very long requests may time out.\n- On Echo devices with a screen the question and answer are shown on screen; otherwise a card appears in the Alexa app.\n\nHow it works:\nThe skill runs on a self-hosted web service (not AWS). It checks that every request genuinely comes from Alexa, sends your question (and the conversation so far) to the Google Gemini API, and returns the answer to Alexa. Questions are processed by Google under its Gemini API terms. The service keeps the conversation only for the current session; its log records the question text and timings for troubleshooting.\n\nGemini Helper is a personal, unofficial project and is not affiliated with or endorsed by Google or Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Gemini Helper what's the capital of France",
+            "Alexa, open Gemini Helper",
+            "Alexa, ask Gemini Helper to explain how tides work"
+          ],
+          "keywords": [
+            "gemini",
+            "google",
+            "ai",
+            "assistant",
+            "questions",
+            "chatbot",
+            "answers"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        },
+        "en-US": {
+          "name": "Gemini Helper",
+          "summary": "Ask Google Gemini anything through Alexa. Gemini answers in a few spoken sentences, using Google Search for up-to-date facts, and remembers follow-up questions.",
+          "description": "Gemini Helper passes your questions to Google's Gemini AI model and reads the answer back to you.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Gemini Helper what's a good dinner with chicken and rice?\"\n- Or start a conversation: \"Alexa, open Gemini Helper\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open, for example \"what about Italy?\". Gemini remembers the last four questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know Gemini (not Alexa) is answering.\n- Answers are kept short for speaking, usually one to three sentences. Ask for more detail if you want it.\n- Gemini uses Google Search for current information such as news, sport and weather.\n- If Gemini takes more than a few seconds, Alexa says \"One moment\". Very long requests may time out.\n- On Echo devices with a screen the question and answer are shown on screen; otherwise a card appears in the Alexa app.\n\nHow it works:\nThe skill runs on a self-hosted web service (not AWS). It checks that every request genuinely comes from Alexa, sends your question (and the conversation so far) to the Google Gemini API, and returns the answer to Alexa. Questions are processed by Google under its Gemini API terms. The service keeps the conversation only for the current session; its log records the question text and timings for troubleshooting.\n\nGemini Helper is a personal, unofficial project and is not affiliated with or endorsed by Google or Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Gemini Helper what's the capital of France",
+            "Alexa, open Gemini Helper",
+            "Alexa, ask Gemini Helper to explain how tides work"
+          ],
+          "keywords": [
+            "gemini",
+            "google",
+            "ai",
+            "assistant",
+            "questions",
+            "chatbot",
+            "answers"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        },
+        "en-GB": {
+          "name": "Gemini Helper",
+          "summary": "Ask Google Gemini anything through Alexa. Gemini answers in a few spoken sentences, using Google Search for up-to-date facts, and remembers follow-up questions.",
+          "description": "Gemini Helper passes your questions to Google's Gemini AI model and reads the answer back to you.\n\nHow to use it:\n- Ask in one go: \"Alexa, ask Gemini Helper what's a good dinner with chicken and rice?\"\n- Or start a conversation: \"Alexa, open Gemini Helper\", then ask as many questions as you like.\n- Start your question with a word such as what, who, how, why, is, can, tell me, explain, write or suggest.\n- Follow-up questions work while the conversation is open, for example \"what about Italy?\". Gemini remembers the last four questions and answers.\n- Say \"stop\" or \"that's all\" to finish.\n\nWhat to expect:\n- A short chime plays before each answer, so you know Gemini (not Alexa) is answering.\n- Answers are kept short for speaking, usually one to three sentences. Ask for more detail if you want it.\n- Gemini uses Google Search for current information such as news, sport and weather.\n- If Gemini takes more than a few seconds, Alexa says \"One moment\". Very long requests may time out.\n- On Echo devices with a screen the question and answer are shown on screen; otherwise a card appears in the Alexa app.\n\nHow it works:\nThe skill runs on a self-hosted web service (not AWS). It checks that every request genuinely comes from Alexa, sends your question (and the conversation so far) to the Google Gemini API, and returns the answer to Alexa. Questions are processed by Google under its Gemini API terms. The service keeps the conversation only for the current session; its log records the question text and timings for troubleshooting.\n\nGemini Helper is a personal, unofficial project and is not affiliated with or endorsed by Google or Amazon.",
+          "examplePhrases": [
+            "Alexa, ask Gemini Helper what's the capital of France",
+            "Alexa, open Gemini Helper",
+            "Alexa, ask Gemini Helper to explain how tides work"
+          ],
+          "keywords": [
+            "gemini",
+            "google",
+            "ai",
+            "assistant",
+            "questions",
+            "chatbot",
+            "answers"
+          ],
+          "smallIconUri": "file://assets/icon-108.png",
+          "largeIconUri": "file://assets/icon-512.png"
+        }
+      },
+      "testingInstructions": "Say: Alexa, ask Gemini Helper what is the capital of France. Expect a chime then a short answer from Gemini. The endpoint requires ALEXA_SKILL_ID and GEMINI_API_KEY to be configured."
+    }
+  }
+}
