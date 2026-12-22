@@ -215,6 +215,9 @@ const LABEL = {
 };
 LABEL.local = { ok: 'Good for Alexa', slow: 'Borderline', tooslow: 'Too slow for Alexa', error: 'Failed' };
 const ORDER = { ok: 0, busy: 1, slow: 2, quota: 3, tooslow: 3, paid: 4, error: 5, unavailable: 6 };
+// Statuses that mean "won't work with Alexa on this key": hidden unless "show all" is on.
+const BROKEN = { local: ['error', 'tooslow'], free: ['error', 'unavailable', 'paid', 'slow'], paid: ['error', 'unavailable', 'paid', 'slow'] };
+let showAll = false;
 let pollTimer = null;
 async function loadModels(recheck) {
   const sel = $('model');
@@ -228,8 +231,10 @@ async function loadModels(recheck) {
     const rows = models.map((m) => ({ ...m, r: check.results[m.id] }));
     if (check.checkedAt && !check.running) rows.sort((a, b) => (ORDER[a.r?.status] ?? 9) - (ORDER[b.r?.status] ?? 9) || a.id.localeCompare(b.id, undefined, { numeric: true }));
     sel.innerHTML = '';
+    const hidden = [];
     for (const m of rows) {
       const r = m.r;
+      if (!showAll && r && BROKEN[tier].includes(r.status) && m.id !== keep) { hidden.push(m.id); continue; }
       let tag = r ? LABEL[tier][r.status] || r.status : (check.running ? (local ? (check.current === m.id ? 'testing now…' : 'waiting…') : 'checking…') : '');
       if (local && r && r.status !== 'error') tag += ` · answer ${(r.ms / 1000).toFixed(1)} s · cold load ${(r.coldMs / 1000).toFixed(1)} s · ${r.tps} tok/s`;
       else if (r && (r.status === 'ok' || r.status === 'slow')) tag += ` · ${(r.ms / 1000).toFixed(1)} s`;
@@ -255,6 +260,12 @@ async function loadModels(recheck) {
       : `${tierText} Labels come from a 1-token test of each model with your key${when ? ` on ${esc(when)}` : ''}. `
         + `"Free" models still have daily limits; the time shown is that one test. `
         + `<button type="button" class="linkish" id="recheck">Recheck now</button>`;
+    if (hidden.length || showAll) {
+      $('modelHint').innerHTML += ` <br>${showAll ? 'Showing every model, including ones that don\'t work.'
+        : `Hiding ${hidden.length} model${hidden.length === 1 ? '' : 's'} that ${local ? 'failed or are too slow for Alexa' : 'don\'t work with this key or are too slow for Alexa'}.`} `
+        + `<button type="button" class="linkish" id="showAll">${showAll ? 'Hide them' : 'Show all'}</button>`;
+      $('showAll').onclick = () => { showAll = !showAll; loadModels(); };
+    }
     const rc = $('recheck'); if (rc) rc.onclick = () => loadModels(true);
     clearTimeout(pollTimer);
     if (check.running || recheck) pollTimer = setTimeout(() => loadModels(), local ? 4000 : 2500);
