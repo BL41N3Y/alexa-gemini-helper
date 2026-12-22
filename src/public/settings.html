@@ -151,10 +151,10 @@ function normalise(s) { const c = { ...s }; if ((c.systemPrompt || '').trim() ==
   for (const k of ['temperature','maxTokens','timeoutMs','maxHistoryTurns']) c[k] = String(c[k]); return c; }
 
 async function api(path, body) {
-  const r = await fetch('api/' + path, body === undefined ? {} : {
+  const r = await fetch('/settings/api/' + path, body === undefined ? {} : {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw new Error(j.error || `${r.status} ${r.statusText || 'error'} from ${path}`);
   return j;
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }

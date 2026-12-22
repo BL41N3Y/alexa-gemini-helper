@@ -71,7 +71,8 @@ api.post('/save', sameOrigin, (req, res) => {
 });
 api.post('/reset', sameOrigin, (_req, res) => res.json({ settings: settings.reset() }));
 app.use('/settings/api', api);
-app.get(['/settings', '/settings/'], (_req, res) => {
+app.get('/settings', (req, res, next) => (req.path === '/settings' && !req.originalUrl.endsWith('/') ? res.redirect(301, '/settings/') : next()));
+app.get('/settings/', (_req, res) => {
   res.set('cache-control', 'no-store').sendFile(path.join(__dirname, 'public', 'settings.html'));
 });
 
