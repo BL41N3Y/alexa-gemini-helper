@@ -57,6 +57,21 @@ container with `SKILL_SLUG`, give it the route `https://<host>/<slug>`, add the
 slug to `ALEXA_SKILLS`, gate `/<slug>/settings`, and set the skill's endpoint
 to `https://<host>/<slug>/alexa`.
 
+## Echo Show screens
+
+On devices with a screen (APL), `src/screen.js` renders a branded screen per
+skill: the skill's icon and name, the question, the answer (auto-scrolling for
+long answers), and a footer naming the model and whether it searched the web.
+Opening the skill shows a welcome screen with example questions you can tap.
+Round (Echo Spot), 5-inch and large screens get their own sizes. Devices
+without a screen get no card noise beyond the usual answer card.
+
+## Web search
+
+Gemini uses Google Search grounding (works with a billed key). Local Assistant
+can search through a SearXNG instance (`SEARX_URL`): `off`, `auto` (only for
+questions about current things) or `always`, chosen on the settings page.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |
