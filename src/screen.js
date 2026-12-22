@@ -22,10 +22,10 @@ const DOC = {
   theme: 'dark',
   settings: { idleTimeout: 60000 },
   resources: [
-    { dimensions: { pad: '40dp', iconSize: '56dp', titleSize: '24dp', qSize: '22dp', aSize: '30dp', metaSize: '18dp' } },
-    { when: '${viewport.shape == "round"}', dimensions: { pad: '56dp', iconSize: '44dp', titleSize: '20dp', qSize: '18dp', aSize: '24dp', metaSize: '15dp' } },
-    { when: '${viewport.shape != "round" && viewport.height <= 600}', dimensions: { pad: '28dp', iconSize: '44dp', titleSize: '20dp', qSize: '19dp', aSize: '26dp', metaSize: '15dp' } },
-    { when: '${viewport.width >= 1600}', dimensions: { pad: '64dp', iconSize: '72dp', titleSize: '32dp', qSize: '30dp', aSize: '42dp', metaSize: '22dp' } },
+    { dimensions: { pad: '40dp', iconSize: '56dp', iconRadius: '28dp', titleSize: '24dp', qSize: '22dp', aSize: '30dp', metaSize: '18dp' } },
+    { when: '${viewport.shape == "round"}', dimensions: { pad: '56dp', iconSize: '44dp', iconRadius: '22dp', titleSize: '20dp', qSize: '18dp', aSize: '24dp', metaSize: '15dp' } },
+    { when: '${viewport.shape != "round" && viewport.height <= 600}', dimensions: { pad: '28dp', iconSize: '44dp', iconRadius: '22dp', titleSize: '20dp', qSize: '19dp', aSize: '26dp', metaSize: '15dp' } },
+    { when: '${viewport.width >= 1600}', dimensions: { pad: '64dp', iconSize: '72dp', iconRadius: '36dp', titleSize: '32dp', qSize: '30dp', aSize: '42dp', metaSize: '22dp' } },
   ],
   layouts: {
     Chip: {
@@ -63,7 +63,7 @@ const DOC = {
             direction: 'row',
             alignItems: 'center',
             items: [
-              { type: 'Image', source: '${payload.icon}', width: '@iconSize', height: '@iconSize', borderRadius: '50%', scale: 'best-fill' },
+              { type: 'Image', source: '${payload.icon}', width: '@iconSize', height: '@iconSize', borderRadius: '@iconRadius', scale: 'best-fill' },
               { type: 'Text', text: '${payload.name}', fontSize: '@titleSize', fontWeight: '500', color: '#FFFFFF', paddingLeft: '14dp', maxLines: 1 },
             ],
           },
