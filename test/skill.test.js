@@ -45,3 +45,17 @@ test('escapes ssml', async () => {
   const r = await buildSkill(SKILL).invoke(env(intent('AskIsIntent', 'a less than c')));
   assert.match(r.response.outputSpeech.ssml, /A &amp; B &lt; C/);
 });
+
+test('falls back to no grounding when search is refused with 429', async () => {
+  const calls = [];
+  global.fetch = async (url, opts) => {
+    const b = JSON.parse(opts.body); calls.push(Boolean(b.tools));
+    if (b.tools) return { ok: false, status: 429, statusText: 'Too Many Requests', json: async () => ({ error: { message: 'quota' } }) };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Paris.' }] } }] }) };
+  };
+  const r = await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of France')));
+  assert.deepEqual(calls, [true, false]);
+  assert.match(r.response.outputSpeech.ssml, /Paris\./);
+  await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of Spain')));
+  assert.deepEqual(calls, [true, false, false]);
+});

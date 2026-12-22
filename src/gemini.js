@@ -37,12 +37,30 @@ function forSpeech(text) {
     .trim();
 }
 
+// Some keys (e.g. the free tier) can't use Google Search grounding: requests
+// with it fail with 429 while plain ones work. After such a failure, skip
+// grounding for a while instead of failing every question.
+const GROUNDING_BACKOFF_MS = 10 * 60 * 1000;
+let groundingBlockedUntil = 0;
+
 /**
  * Asks Gemini. history = [{role:'user'|'model', text}], oldest first.
  * Resolves to the reply text; throws on API errors or when signal aborts.
  */
 async function ask(question, history, signal) {
   const c = config();
+  const ground = c.grounding && Date.now() >= groundingBlockedUntil;
+  try {
+    return await request(c, question, history, signal, ground);
+  } catch (e) {
+    if (!ground || e.status !== 429 || signal?.aborted) throw e;
+    groundingBlockedUntil = Date.now() + GROUNDING_BACKOFF_MS;
+    console.warn('Google Search grounding refused (429); answering without it for 10 minutes');
+    return request(c, question, history, signal, false);
+  }
+}
+
+async function request(c, question, history, signal, ground) {
   if (!c.key) throw new Error('GEMINI_API_KEY is not set');
 
   const now = new Date().toLocaleString('en-AU', {
@@ -62,7 +80,7 @@ async function ask(question, history, signal) {
   if (c.thinkingBudget !== '') {
     body.generationConfig.thinkingConfig = { thinkingBudget: Number(c.thinkingBudget) };
   }
-  if (c.grounding) body.tools = [{ google_search: {} }];
+  if (ground) body.tools = [{ google_search: {} }];
 
   const res = await fetch(`${API}/models/${encodeURIComponent(c.model)}:generateContent`, {
     method: 'POST',
@@ -73,7 +91,9 @@ async function ask(question, history, signal) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = data?.error?.message || res.statusText;
-    throw new Error(`Gemini ${res.status}: ${msg}`);
+    const err = new Error(`Gemini ${res.status}: ${msg}`);
+    err.status = res.status;
+    throw err;
   }
   const cand = data.candidates?.[0];
   const text = (cand?.content?.parts || [])
