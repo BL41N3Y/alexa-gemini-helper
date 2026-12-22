@@ -174,6 +174,23 @@ const PROBE_TTL_MS = 24 * 60 * 60 * 1000;
 const probes = {}; // per key tier
 const probeFor = (tier) => (probes[tier] ||= { at: 0, running: false, results: {}, keyTier: 'unknown' });
 
+// Does the model accept the Google Search tool? yes / no / paid (key refused it).
+async function searchSupport(key, id) {
+  try {
+    const res = await fetch(`${API}/models/${encodeURIComponent(id)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Say OK.' }] }], tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: 16 } }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) return 'yes';
+    if (res.status === 429 || res.status === 403) return 'paid';
+    if (res.status === 400) return 'no';
+    return 'unknown';
+  } catch { return 'unknown'; }
+}
+
 async function probeOne(key, id) {
   const t0 = Date.now();
   try {
@@ -184,7 +201,7 @@ async function probeOne(key, id) {
       signal: AbortSignal.timeout(8000),
     });
     const ms = Date.now() - t0;
-    if (res.ok) return { status: ms > 6000 ? 'slow' : 'ok', ms };
+    if (res.ok) return { status: ms > 6000 ? 'slow' : 'ok', ms, search: await searchSupport(key, id) };
     const data = await res.json().catch(() => ({}));
     const msg = data?.error?.message || '';
     if (res.status === 429) {

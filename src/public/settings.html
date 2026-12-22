@@ -65,6 +65,14 @@
     <select id="model" name="model"><option>Loading models…</option></select>
     <div class="hint" id="modelHint"></div>
 
+    <div class="llama"><label for="search">Web search</label>
+    <select id="search" name="search">
+      <option value="auto">Auto: only for questions about current things (weather, news, scores, prices, "today"…)</option>
+      <option value="always">Always search before answering</option>
+      <option value="off">Off: the model answers from its own knowledge only</option>
+    </select>
+    <div class="hint">Searches the web through the private SearXNG on this server and gives the model the top results. Adds about 1 to 2 seconds, and a longer prompt slows small models further; the model labels show each model's time with search.</div></div>
+
     <label class="check llama"><input type="checkbox" id="keepWarm" name="keepWarm">
       <span>Keep this model loaded<div class="hint">Checks every minute and reloads it if something else (such as Open WebUI) swapped it out, so Alexa's first question isn't a slow cold start. Only one model fits in memory, so this takes priority over other apps.</div></span></label>
 
@@ -131,7 +139,7 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['apiKey','keepWarm','model','grounding','thinkingBudget','temperature','maxTokens','timeoutMs','maxHistoryTurns','keepOpen','chime','userContext','systemPrompt'];
+const FIELDS = ['apiKey','keepWarm','search','model','grounding','thinkingBudget','temperature','maxTokens','timeoutMs','maxHistoryTurns','keepOpen','chime','userContext','systemPrompt'];
 let state = null, defaultPrompt = '', chosenModel = '';
 
 function collect() {
@@ -226,6 +234,9 @@ async function loadModels(recheck) {
       if (local && r && r.status !== 'error') tag += ` · answer ${(r.ms / 1000).toFixed(1)} s · cold load ${(r.coldMs / 1000).toFixed(1)} s · ${r.tps} tok/s`;
       else if (r && (r.status === 'ok' || r.status === 'slow')) tag += ` · ${(r.ms / 1000).toFixed(1)} s`;
       if (local && m.loaded) tag += tag ? ' · loaded now' : 'loaded now';
+      const SEARCH_TAG = { yes: 'Search ✓', no: 'no Search', paid: 'Search needs paid key' };
+      if (r && !local && r.search && SEARCH_TAG[r.search]) tag += ` · ${SEARCH_TAG[r.search]}`;
+      if (r && local && r.searchMs) tag += r.search === 'yes' ? ` · Search ✓ ${(r.searchMs / 1000).toFixed(1)} s` : ` · Search too slow (${(r.searchMs / 1000).toFixed(1)} s)`;
       const o = new Option(`${m.id}${tag ? `  —  ${tag}` : ''}`, m.id);
       if (r && ['paid', 'unavailable'].includes(r.status)) o.style.color = 'gray';
       sel.add(o);

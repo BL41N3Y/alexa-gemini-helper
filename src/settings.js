@@ -12,6 +12,7 @@ const FIELDS = {
   apiKey: ['GEMINI_KEY_TIER', 'choice', 'free', ['free', 'paid']],
   model: ['MODEL|GEMINI_MODEL', 'string', (process.env.PROVIDER || '').toLowerCase() === 'llama' ? 'qwen2.5-1.5b' : 'gemini-flash-latest'],
   grounding: ['GEMINI_GROUNDING', 'bool', true],
+  search: ['LOCAL_SEARCH', 'choice', 'auto', ['off', 'auto', 'always']],
   thinkingBudget: ['GEMINI_THINKING_BUDGET', 'optint', '0', -1, 24576],
   maxTokens: ['GEMINI_MAX_TOKENS', 'int', 400, 50, 2048],
   temperature: ['GEMINI_TEMPERATURE', 'float', 0.7, 0, 2],

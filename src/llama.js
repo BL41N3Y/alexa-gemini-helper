@@ -8,6 +8,34 @@ const BASE = () => (process.env.LLAMA_URL || 'http://llama:8080').replace(/\/+$/
 const KEY = () => process.env.LLAMA_API_KEY || '';
 const headers = () => ({ 'content-type': 'application/json', ...(KEY() ? { authorization: `Bearer ${KEY()}` } : {}) });
 
+const SEARX = () => (process.env.SEARX_URL || 'http://searxng:8080').replace(/\/+$/, '');
+// "auto" searches only when the question sounds like it needs current information.
+const LIVE_RE = /\b(today|tonight|tomorrow|yesterday|this (morning|afternoon|evening|week|weekend|month|year)|right now|currently|current|latest|recent(ly)?|news|headlines?|weather|forecast|temperature|rain|score|scores|won|win|winning|winner|results?|fixture|ladder|price|prices|cost|stock|shares?|exchange rate|open now|opening hours|election|release date|released|new(est)?|20[2-9]\d)\b/i;
+const needsSearch = (mode, q) => mode === 'always' || (mode === 'auto' && LIVE_RE.test(q));
+
+/** Top results from the private SearXNG instance as short "title: snippet" lines. */
+async function webSearch(q, signal) {
+  const t0 = Date.now();
+  const res = await fetch(`${SEARX()}/search?format=json&language=en-AU&safesearch=0&q=${encodeURIComponent(q)}`,
+    { headers: { accept: 'application/json', 'accept-language': 'en-AU' }, signal });
+  if (!res.ok) throw new Error(`search ${res.status}`);
+  const data = await res.json();
+  const seen = new Set(); const lines = [];
+  for (const r of data.results || []) {
+    const text = `${r.title || ''}: ${(r.content || '').replace(/\s+/g, ' ')}`.slice(0, 300);
+    if (!r.content || seen.has(r.url)) continue;
+    seen.add(r.url); lines.push(`- ${text}`);
+    if (lines.length >= 5) break;
+  }
+  for (const a of (data.answers || []).slice(0, 1)) lines.unshift(`- ${typeof a === 'string' ? a : a.answer || ''}`);
+  return { lines, ms: Date.now() - t0 };
+}
+
+const searchBlock = (lines) => `Web search results fetched just now for the user's question:\n${lines.join('\n')}\n`
+  + 'Use these results for anything current (weather, news, scores, prices) and answer directly from them. '
+  + "If they don't contain the answer, say briefly that you couldn't find it.";
+const NO_LIVE = "You have no internet access and no live data: if asked about current weather, news, sport scores or prices, say briefly that you can't check live information.";
+
 const DEFAULT_SYSTEM = [
   'You are Local Assistant, a helpful voice assistant running on a private home server,',
   'answering through an Amazon Echo smart speaker.',
@@ -22,7 +50,7 @@ const DEFAULT_SYSTEM = [
 function config(overrides) {
   const s = settings.get(overrides);
   return { model: s.model, system: s.systemPrompt || DEFAULT_SYSTEM, extra: s.userContext,
-    maxTokens: s.maxTokens, temperature: s.temperature };
+    maxTokens: s.maxTokens, temperature: s.temperature, search: s.search };
 }
 
 function nowSentence() {
@@ -54,14 +82,21 @@ async function chat(model, messages, { maxTokens, temperature, signal }) {
 
 async function askDetailed(question, history, signal, overrides) {
   const c = config(overrides);
-  const system = `${c.system} ${nowSentence()} You have no internet access and no live data: if asked about current weather, news, sport scores or prices, say briefly that you can't check live information. ${c.extra}`.trim();
+  let live = NO_LIVE; let grounded = false; let searchRefused = false;
+  if (needsSearch(c.search, question)) {
+    try {
+      const r = await webSearch(question, AbortSignal.any([signal, AbortSignal.timeout(2500)].filter(Boolean)));
+      if (r.lines.length) { live = searchBlock(r.lines); grounded = true; console.log(`search: ${r.lines.length} results in ${r.ms} ms`); }
+    } catch (e) { searchRefused = true; console.warn('search failed, answering without it:', e.message); }
+  }
+  const system = `${c.system} ${nowSentence()} ${live} ${c.extra}`.trim();
   const messages = [
     { role: 'system', content: system },
     ...history.map((h) => ({ role: h.role === 'model' ? 'assistant' : 'user', content: h.text })),
     { role: 'user', content: question },
   ];
   const r = await chat(c.model, messages, { maxTokens: c.maxTokens, temperature: c.temperature, signal });
-  return { text: r.text, model: c.model, grounded: false, searchRefused: false };
+  return { text: r.text, model: c.model, grounded, searchRefused };
 }
 
 async function ask(question, history, signal, overrides) {
@@ -90,6 +125,8 @@ const CHECK_FILE = path.join(process.env.DATA_DIR || '/data', 'model-check.json'
 const probe = { at: 0, running: false, results: {}, keyTier: 'local', current: null };
 try { Object.assign(probe, JSON.parse(fs.readFileSync(CHECK_FILE, 'utf8')), { running: false, current: null }); } catch { /* none saved yet */ }
 const TEST_Q = 'In one or two sentences, why is the sky blue?';
+const SEARCH_Q = "What's the weather in Brisbane today?";
+let searchCtx = null;
 
 async function probeOne(id, alexaLimitMs) {
   const opts = { maxTokens: 80, temperature: 0.2 };
@@ -103,7 +140,17 @@ async function probeOne(id, alexaLimitMs) {
     const ms = Date.now() - t1;
     const tps = r.timings.predicted_per_second || 0;
     const status = ms <= alexaLimitMs * 0.6 ? 'ok' : ms <= alexaLimitMs ? 'slow' : 'tooslow';
-    return { status, ms, coldMs, tps: Math.round(tps * 10) / 10, sample: r.text.slice(0, 160) };
+    const out = { status, ms, coldMs, tps: Math.round(tps * 10) / 10, sample: r.text.slice(0, 160) };
+    if (searchCtx) {
+      // Same model answering with real search results in the prompt, plus the search time itself.
+      const t2 = Date.now();
+      const rs = await chat(id, [{ role: 'system', content: `${DEFAULT_SYSTEM} ${nowSentence()} ${searchBlock(searchCtx.lines)}` },
+        { role: 'user', content: SEARCH_Q }], { ...opts, signal: AbortSignal.timeout(60000) });
+      out.searchMs = Date.now() - t2 + searchCtx.ms;
+      out.search = out.searchMs <= alexaLimitMs ? 'yes' : 'tooslow';
+      out.searchSample = rs.text.slice(0, 160);
+    }
+    return out;
   } catch (e) {
     return { status: 'error', ms: Date.now() - t0, detail: e.message.slice(0, 120) };
   }
@@ -116,6 +163,8 @@ function startProbe(_tier, force) {
   (async () => {
     try {
       const ids = (await listModels()).map((m) => m.id);
+      try { searchCtx = await webSearch(SEARCH_Q, AbortSignal.timeout(8000)); if (!searchCtx.lines.length) searchCtx = null; }
+      catch (e) { searchCtx = null; console.warn('model check: search unavailable:', e.message); }
       const limit = settings.get().timeoutMs;
       for (const id of ids) {
         probe.current = id;
