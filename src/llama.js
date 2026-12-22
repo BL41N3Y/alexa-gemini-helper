@@ -1,5 +1,7 @@
 // Local models through llama.cpp's OpenAI-compatible server (router mode:
 // many models, one loaded in memory at a time). Same interface as gemini.js.
+const fs = require('fs');
+const path = require('path');
 const settings = require('./settings');
 
 const BASE = () => (process.env.LLAMA_URL || 'http://llama:8080').replace(/\/+$/, '').replace(/\/v1$/, '');
@@ -84,7 +86,9 @@ async function preload(model) {
 // Model check: loads each model in turn (only one fits in memory), timing the
 // cold load and then a typical spoken answer. Run only on request, because it
 // unloads whatever model Open WebUI or anything else is using.
+const CHECK_FILE = path.join(process.env.DATA_DIR || '/data', 'model-check.json');
 const probe = { at: 0, running: false, results: {}, keyTier: 'local', current: null };
+try { Object.assign(probe, JSON.parse(fs.readFileSync(CHECK_FILE, 'utf8')), { running: false, current: null }); } catch { /* none saved yet */ }
 const TEST_Q = 'In one or two sentences, why is the sky blue?';
 
 async function probeOne(id, alexaLimitMs) {
@@ -119,6 +123,7 @@ function startProbe(_tier, force) {
         console.log(`model check: ${id} ${probe.results[id].status} warm ${probe.results[id].ms} ms, cold ${probe.results[id].coldMs} ms`);
       }
       probe.at = Date.now();
+      try { fs.writeFileSync(CHECK_FILE, JSON.stringify({ at: probe.at, results: probe.results })); } catch (e) { console.warn('could not save model check:', e.message); }
     } catch (e) {
       console.warn('model check failed:', e.message);
     } finally {

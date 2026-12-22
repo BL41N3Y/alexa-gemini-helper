@@ -225,7 +225,7 @@ async function loadModels(recheck) {
       let tag = r ? LABEL[tier][r.status] || r.status : (check.running ? (local ? (check.current === m.id ? 'testing now…' : 'waiting…') : 'checking…') : '');
       if (local && r && r.status !== 'error') tag += ` · answer ${(r.ms / 1000).toFixed(1)} s · cold load ${(r.coldMs / 1000).toFixed(1)} s · ${r.tps} tok/s`;
       else if (r && (r.status === 'ok' || r.status === 'slow')) tag += ` · ${(r.ms / 1000).toFixed(1)} s`;
-      if (local && m.loaded) tag += ' · loaded now';
+      if (local && m.loaded) tag += tag ? ' · loaded now' : 'loaded now';
       const o = new Option(`${m.id}${tag ? `  —  ${tag}` : ''}`, m.id);
       if (r && ['paid', 'unavailable'].includes(r.status)) o.style.color = 'gray';
       sel.add(o);
