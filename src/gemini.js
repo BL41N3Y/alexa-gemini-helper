@@ -63,10 +63,13 @@ async function ask(question, history, signal) {
 async function request(c, question, history, signal, ground) {
   if (!c.key) throw new Error('GEMINI_API_KEY is not set');
 
-  const now = new Date().toLocaleString('en-AU', {
-    timeZone: process.env.TZ || 'Australia/Brisbane',
-    dateStyle: 'full', timeStyle: 'short',
-  });
+  const tz = process.env.TZ || 'Australia/Brisbane';
+  const d = new Date();
+  const local = d.toLocaleString('en-AU', { timeZone: tz, dateStyle: 'full', timeStyle: 'short' });
+  const offset = new Intl.DateTimeFormat('en-AU', { timeZone: tz, timeZoneName: 'longOffset' })
+    .formatToParts(d).find((p) => p.type === 'timeZoneName')?.value || '';
+  const now = `${local} local time in ${tz.replace(/_/g, ' ')} (${offset}; UTC is ${d.toISOString().slice(11, 16)}). `
+    + 'This is already the user\'s local time: do not convert it';
   const live = ground
     ? 'Use Google Search for anything current, such as weather, news, sport, prices or opening hours.'
     : 'You have no internet access and no live data. If asked about current weather, news, sport scores, '
