@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Assistant settings</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#5f6b7a; --line:#dfe3e8;
+          --accent:#1a73e8; --ok:#188038; --warn:#b06000; --bad:#c5221f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1b1f25; --text:#e8eaed; --muted:#9aa4b0;
+          --line:#2d333b; --accent:#8ab4f8; --ok:#81c995; --warn:#fdd663; --bad:#f28b82; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label { display:block; font-weight:600; margin: 14px 0 4px; }
+  label:first-of-type { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 3px; }
+  input[type=text], input[type=number], select, textarea { width:100%; padding:8px 10px; border:1px solid var(--line);
+    border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:600; margin-top:14px; }
+  .check input { margin-top: 4px; }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:9px 16px; border:1px solid var(--line);
+    background:var(--card); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#111; } }
+  button:disabled { opacity:.5; cursor:default; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .status { font-size: 14px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .answer { white-space: pre-wrap; background: var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:12px; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; margin-right:6px; }
+  .dirty { color: var(--warn); font-size: 13px; }
+  .linkish { background:none; border:none; color:var(--accent); padding:0; font-weight:500; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gemini Assistant</h1>
+  <p class="sub">Settings for the Alexa skill. Say <b>"Alexa, ask <span id="inv">gemini assistant</span> …"</b>
+    <span id="info"></span></p>
+
+  <form id="f" autocomplete="off">
+  <section class="card">
+    <h2>Model</h2>
+    <label for="model">Gemini model</label>
+    <select id="model" name="model"><option>Loading models…</option></select>
+    <div class="hint" id="modelHint">Lists every text model your API key can use. On the free tier, gemini-3.1-flash-lite was the most reliable in testing; newer Flash models often time out.</div>
+
+    <label class="check"><input type="checkbox" id="grounding" name="grounding">
+      <span>Use Google Search for live information<div class="hint">Weather, news, sport, prices. Needs a paid (billing-enabled) key; on the free tier the skill falls back to answering without it.</div></span></label>
+
+    <div class="row">
+      <div><label for="thinkingBudget">Thinking budget</label>
+        <input type="text" id="thinkingBudget" name="thinkingBudget" inputmode="numeric" placeholder="model default">
+        <div class="hint">Blank = model default (needed for most 3.x models). 0 = no thinking (fastest, 2.5 models only).</div></div>
+      <div><label for="temperature">Creativity (temperature)</label>
+        <input type="number" id="temperature" name="temperature" min="0" max="2" step="0.1">
+        <div class="hint">0 = predictable, 1+ = more varied.</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Answers and conversation</h2>
+    <div class="row">
+      <div><label for="maxTokens">Maximum answer length (tokens)</label>
+        <input type="number" id="maxTokens" name="maxTokens" min="50" max="2048" step="10">
+        <div class="hint">About ¾ of a word each. Spoken answers are also kept short by the instructions below.</div></div>
+      <div><label for="timeoutMs">Give up after (ms)</label>
+        <input type="number" id="timeoutMs" name="timeoutMs" min="2000" max="7500" step="250">
+        <div class="hint">Alexa waits about 8 seconds in total, so keep this at 7500 or less.</div></div>
+      <div><label for="maxHistoryTurns">Follow-up memory (turns)</label>
+        <input type="number" id="maxHistoryTurns" name="maxHistoryTurns" min="0" max="10">
+        <div class="hint">Previous questions and answers sent with each new question.</div></div>
+    </div>
+    <label class="check"><input type="checkbox" id="keepOpen" name="keepOpen">
+      <span>Keep listening after each answer<div class="hint">So you can ask a follow-up without saying the invocation again.</div></span></label>
+    <label class="check"><input type="checkbox" id="chime" name="chime">
+      <span>Play a chime before each answer<div class="hint">Lets you tell Gemini's answers apart from Alexa's own.</div></span></label>
+  </section>
+
+  <section class="card">
+    <h2>Instructions to Gemini</h2>
+    <label for="userContext">About you (optional)</label>
+    <textarea id="userContext" name="userContext" placeholder="e.g. I live in Brisbane, Australia. Use metric units and Australian spelling."></textarea>
+    <div class="hint">Added to the instructions for every question.</div>
+
+    <label for="systemPrompt">System instructions <button type="button" class="linkish" id="resetPrompt">use default</button></label>
+    <textarea id="systemPrompt" name="systemPrompt" style="min-height:150px"></textarea>
+    <div class="hint">Leave as the default unless you want a different style. The current date and time (and whether live search is available) are always added automatically.</div>
+  </section>
+  </form>
+
+  <section class="card">
+    <h2>Test</h2>
+    <p class="hint" style="margin-top:0">Runs a question through Gemini with the settings above, before you save them.</p>
+    <div class="actions">
+      <input type="text" id="q" placeholder="What is the capital of France?" style="flex:1;min-width:220px">
+      <button type="button" id="test">Test</button>
+    </div>
+    <div id="result"></div>
+  </section>
+
+  <div class="actions">
+    <button type="button" class="primary" id="save">Save &amp; deploy</button>
+    <button type="button" id="revert">Discard changes</button>
+    <button type="button" id="defaults">Reset to defaults</button>
+    <span class="status" id="status"></span>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const FIELDS = ['model','grounding','thinkingBudget','temperature','maxTokens','timeoutMs','maxHistoryTurns','keepOpen','chime','userContext','systemPrompt'];
+let state = null, defaultPrompt = '';
+
+function collect() {
+  const s = {};
+  for (const k of FIELDS) {
+    const el = $(k);
+    s[k] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  if (s.systemPrompt.trim() === defaultPrompt.trim()) s.systemPrompt = '';
+  return s;
+}
+function fill(s) {
+  for (const k of FIELDS) {
+    const el = $(k);
+    if (el.type === 'checkbox') el.checked = !!s[k];
+    else if (k === 'systemPrompt') el.value = s[k] || defaultPrompt;
+    else if (k === 'model') { ensureOption(s.model); el.value = s.model; }
+    else el.value = s[k] ?? '';
+  }
+  markDirty();
+}
+function ensureOption(id) {
+  const sel = $('model');
+  if (id && ![...sel.options].some((o) => o.value === id)) sel.add(new Option(`${id} (not in list)`, id));
+}
+function markDirty() {
+  if (!state) return;
+  const now = JSON.stringify(collect()), saved = JSON.stringify(normalise(state.settings));
+  $('status').innerHTML = now === saved ? '' : '<span class="dirty">Unsaved changes</span>';
+}
+function normalise(s) { const c = { ...s }; if ((c.systemPrompt || '').trim() === defaultPrompt.trim()) c.systemPrompt = '';
+  for (const k of ['temperature','maxTokens','timeoutMs','maxHistoryTurns']) c[k] = String(c[k]); return c; }
+
+async function api(path, body) {
+  const r = await fetch('api/' + path, body === undefined ? {} : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+
+async function load() {
+  state = await api('state');
+  defaultPrompt = state.defaultSystemPrompt;
+  $('inv').textContent = state.info.invocationName;
+  const bits = [];
+  if (!state.info.geminiKey) bits.push('<span class="bad">Gemini API key not set</span>');
+  if (!state.info.skillId) bits.push('<span class="bad">Alexa skill ID not set</span>');
+  $('info').innerHTML = bits.length ? '· ' + bits.join(' · ') : '';
+  fill(state.settings);
+  try {
+    const { models } = await api('models');
+    const sel = $('model'); sel.innerHTML = '';
+    for (const m of models) sel.add(new Option(m.name && m.name !== m.id ? `${m.id} — ${m.name}` : m.id, m.id));
+    ensureOption(state.settings.model); sel.value = state.settings.model;
+  } catch (e) {
+    $('model').innerHTML = ''; ensureOption(state.settings.model); $('model').value = state.settings.model;
+    $('modelHint').innerHTML = `<span class="bad">Could not list models: ${esc(e.message)}</span>`;
+  }
+  markDirty();
+}
+
+$('f').addEventListener('input', markDirty);
+$('f').addEventListener('change', markDirty);
+$('resetPrompt').onclick = () => { $('systemPrompt').value = defaultPrompt; markDirty(); };
+
+$('test').onclick = async () => {
+  const btn = $('test'); btn.disabled = true;
+  $('result').innerHTML = '<div class="meta">Asking Gemini…</div>';
+  try {
+    const r = await api('test', { question: $('q').value || $('q').placeholder, settings: collect() });
+    if (!r.ok) { $('result').innerHTML = `<div class="answer bad">${esc(r.error)}</div><div class="meta">${r.ms} ms</div>`; return; }
+    const speed = r.ms < 3000 ? 'ok' : r.ms < 6000 ? 'warn' : 'bad';
+    const search = r.grounded ? '<span class="pill">Google Search used</span>'
+      : r.searchRefused ? '<span class="pill warn">Search refused by this key — answered without it</span>'
+      : '<span class="pill">No search</span>';
+    $('result').innerHTML = `<div class="answer">${esc(r.text)}</div>
+      <div class="meta"><span class="pill ${speed}">${r.ms} ms</span><span class="pill">${esc(r.model)}</span>${search}</div>`;
+  } catch (e) { $('result').innerHTML = `<div class="answer bad">${esc(e.message)}</div>`; }
+  finally { btn.disabled = false; }
+};
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('test').click(); });
+
+$('save').onclick = async () => {
+  $('save').disabled = true;
+  try {
+    const r = await api('save', { settings: collect() });
+    state.settings = r.settings; fill(r.settings);
+    $('status').innerHTML = '<span class="ok">Saved and live: the next Alexa question uses these settings.</span>';
+  } catch (e) { $('status').innerHTML = `<span class="bad">Save failed: ${esc(e.message)}</span>`; }
+  finally { $('save').disabled = false; }
+};
+$('revert').onclick = () => fill(state.settings);
+$('defaults').onclick = async () => {
+  if (!confirm('Remove all saved settings and go back to the defaults from Coolify?')) return;
+  const r = await api('reset', {}); state.settings = r.settings; fill(r.settings);
+  $('status').innerHTML = '<span class="ok">Reset to defaults.</span>';
+};
+load().catch((e) => { $('status').innerHTML = `<span class="bad">Could not load settings: ${esc(e.message)}</span>`; });
+</script>
+</body>
+</html>

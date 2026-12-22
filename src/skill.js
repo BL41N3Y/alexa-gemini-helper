@@ -1,17 +1,13 @@
 const Alexa = require('ask-sdk-core');
 const gemini = require('./gemini');
 const { carrierFor } = require('./carriers');
+const settings = require('./settings');
 
-const MAX_HISTORY = Number(process.env.MAX_HISTORY_TURNS || 4) * 2;
-const DEADLINE_MS = Number(process.env.GEMINI_TIMEOUT_MS || 6500);
 const THINKING_NOTICE_MS = Number(process.env.THINKING_NOTICE_MS || 2500);
-const KEEP_OPEN = (process.env.KEEP_SESSION_OPEN || 'true').toLowerCase() !== 'false';
 const REPROMPT = 'Anything else?';
 // A short chime before each Gemini answer, so it's obvious the skill (not
-// Alexa itself) is answering. Set CHIME=false to turn off.
-const CHIME = (process.env.CHIME || 'true').toLowerCase() !== 'false'
-  ? '<audio src="soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_neutral_response_01"/> '
-  : '';
+// Alexa itself) is answering. Turned off with the chime setting.
+const CHIME_SSML = '<audio src="soundbank://soundlibrary/ui/gameshow/amzn_ui_sfx_gameshow_neutral_response_01"/> ';
 
 const escapeSsml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -79,9 +75,10 @@ async function answer(handlerInput, question) {
   const attrs = handlerInput.attributesManager.getSessionAttributes();
   const history = Array.isArray(attrs.history) ? attrs.history : [];
   const rb = handlerInput.responseBuilder;
+  const s = settings.get();
 
   const ctl = new AbortController();
-  const deadline = setTimeout(() => ctl.abort(), DEADLINE_MS);
+  const deadline = setTimeout(() => ctl.abort(), s.timeoutMs);
   const notice = setTimeout(() => progressive(handlerInput, 'One moment.'), THINKING_NOTICE_MS);
   const t0 = Date.now();
   let reply;
@@ -94,8 +91,8 @@ async function answer(handlerInput, question) {
     const speech = timedOut
       ? 'Sorry, Gemini took too long to answer. Try asking a shorter question.'
       : /spending cap|quota|429/i.test(e.message)
-        ? "Gemini Helper here, but Google says this project's Gemini spending cap or quota has been reached. Check the spend settings in Google A I Studio."
-        : 'Sorry, Gemini Helper could not reach Gemini just then. Please try again.';
+        ? "Gemini Assistant here, but Google says this project's Gemini spending cap or quota has been reached. Check the spend settings in Google A I Studio."
+        : 'Sorry, Gemini Assistant could not reach Gemini just then. Please try again.';
     return rb.speak(speech).reprompt(REPROMPT).getResponse();
   } finally {
     clearTimeout(deadline);
@@ -103,12 +100,12 @@ async function answer(handlerInput, question) {
   }
 
   history.push({ role: 'user', text: question.slice(0, 1500) }, { role: 'model', text: reply.slice(0, 1500) });
-  attrs.history = history.slice(-MAX_HISTORY);
+  attrs.history = s.maxHistoryTurns ? history.slice(-s.maxHistoryTurns * 2) : [];
   handlerInput.attributesManager.setSessionAttributes(attrs);
 
-  rb.speak(CHIME + escapeSsml(reply));
+  rb.speak((s.chime ? CHIME_SSML : '') + escapeSsml(reply));
   show(handlerInput, rb, question, reply);
-  if (KEEP_OPEN) rb.reprompt(REPROMPT);
+  if (s.keepOpen) rb.reprompt(REPROMPT);
   else rb.withShouldEndSession(true);
   return rb.getResponse();
 }

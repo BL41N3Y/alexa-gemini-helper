@@ -1,15 +1,15 @@
-# Gemini Helper: a self-hosted Alexa skill for Google Gemini
+# Gemini Assistant: a self-hosted Alexa skill for Google Gemini
 
 An Alexa custom skill that sends your question to Google Gemini and reads the
 answer back, with the text shown on Echo Show screens. It runs as a small
 Node.js web service on your own server (no AWS Lambda, no Alexa-hosted code;
 Amazon stopped creating new Alexa-hosted skills on 8 December 2026).
 
-    "Alexa, ask Gemini Helper what's a good dinner with chicken and rice?"
-    "Alexa, ask Gemini Helper to explain how tides work."
-    "Alexa, open Gemini Helper"  →  then just keep talking; say "stop" when done.
+    "Alexa, ask Gemini Assistant what's a good dinner with chicken and rice?"
+    "Alexa, ask Gemini Assistant to explain how tides work."
+    "Alexa, open Gemini Assistant"  →  then just keep talking; say "stop" when done.
 
-(The invocation name is "gemini helper": the console refuses one-word names.)
+(The invocation name is "gemini assistant": the console refuses one-word names.)
 
 Follow-up questions work while the session is open (it keeps the last few turns).
 
@@ -44,7 +44,7 @@ Follow-up questions work while the session is open (it keeps the last few turns)
 
 ## Skill setup (Alexa developer console)
 
-1. Create skill → name "Gemini Helper", type **Custom**, hosting **Provision
+1. Create skill → name "Gemini Assistant", type **Custom**, hosting **Provision
    your own**, template **Start from scratch**, locale matching your Echo.
 2. **Build → Interaction Model → JSON Editor**: paste
    `skill-package/interactionModels/custom/<locale>.json`, **Save**, **Build skill**.
@@ -70,5 +70,5 @@ host is served behind a `*.example.com` certificate.
 
     npm install
     npm test
-    npm run model -- "gemini helper"    # regenerate the interaction model
+    npm run model -- "gemini assistant"    # regenerate the interaction model
     ALEXA_SKILL_ID=… GEMINI_API_KEY=… npm start

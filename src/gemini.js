@@ -1,4 +1,6 @@
 // Minimal client for the Gemini generateContent REST endpoint (no SDK needed).
+const settings = require('./settings');
+
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 
 const DEFAULT_SYSTEM = [
@@ -11,16 +13,18 @@ const DEFAULT_SYSTEM = [
   'If the question is ambiguous, give the most likely answer briefly rather than asking a question back.',
 ].join(' ');
 
-function config() {
-  const env = process.env;
+/** Effective Gemini settings; overrides are used by the settings page's test. */
+function config(overrides) {
+  const s = settings.get(overrides);
   return {
-    key: env.GEMINI_API_KEY || '',
-    model: env.GEMINI_MODEL || 'gemini-flash-latest',
-    system: env.SYSTEM_PROMPT || DEFAULT_SYSTEM,
-    extra: env.USER_CONTEXT || '',
-    grounding: (env.GEMINI_GROUNDING || 'true').toLowerCase() !== 'false',
-    thinkingBudget: env.GEMINI_THINKING_BUDGET ?? '0',
-    maxTokens: Number(env.GEMINI_MAX_TOKENS || 400),
+    key: process.env.GEMINI_API_KEY || '',
+    model: s.model,
+    system: s.systemPrompt || DEFAULT_SYSTEM,
+    extra: s.userContext,
+    grounding: s.grounding,
+    thinkingBudget: s.thinkingBudget,
+    maxTokens: s.maxTokens,
+    temperature: s.temperature,
   };
 }
 
@@ -45,19 +49,54 @@ let groundingBlockedUntil = 0;
 
 /**
  * Asks Gemini. history = [{role:'user'|'model', text}], oldest first.
- * Resolves to the reply text; throws on API errors or when signal aborts.
+ * Resolves to { text, model, grounded, searchRefused }; throws on API errors
+ * or when signal aborts.
  */
-async function ask(question, history, signal) {
-  const c = config();
+async function askDetailed(question, history, signal, overrides) {
+  const c = config(overrides);
   const ground = c.grounding && Date.now() >= groundingBlockedUntil;
+  const blocked = c.grounding && !ground;
   try {
-    return await request(c, question, history, signal, ground);
+    const text = await request(c, question, history, signal, ground);
+    return { text, model: c.model, grounded: ground, searchRefused: blocked };
   } catch (e) {
     if (!ground || e.status !== 429 || signal?.aborted) throw e;
     groundingBlockedUntil = Date.now() + GROUNDING_BACKOFF_MS;
     console.warn('Google Search grounding refused (429); answering without it for 10 minutes');
-    return request(c, question, history, signal, false);
+    const text = await request(c, question, history, signal, false);
+    return { text, model: c.model, grounded: false, searchRefused: true };
   }
+}
+
+/** Asks Gemini and resolves to the reply text. */
+async function ask(question, history, signal, overrides) {
+  return (await askDetailed(question, history, signal, overrides)).text;
+}
+
+// Text models this key can call, for the settings page (cached 10 minutes).
+const SKIP = /tts|image|audio|live|embedding|banana|lyria|veo|robotics|computer|transcribe|deep-research|antigravity|aqa/i;
+let modelCache = { at: 0, list: [] };
+async function listModels() {
+  if (Date.now() - modelCache.at < 10 * 60 * 1000 && modelCache.list.length) return modelCache.list;
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY is not set');
+  const list = [];
+  let pageToken = '';
+  do {
+    const url = `${API}/models?pageSize=200${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    const res = await fetch(url, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(10000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${data?.error?.message || res.statusText}`);
+    for (const m of data.models || []) {
+      const id = m.name.replace(/^models\//, '');
+      if (!(m.supportedGenerationMethods || []).includes('generateContent') || SKIP.test(id)) continue;
+      list.push({ id, name: m.displayName || id, description: m.description || '' });
+    }
+    pageToken = data.nextPageToken || '';
+  } while (pageToken);
+  list.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  modelCache = { at: Date.now(), list };
+  return list;
 }
 
 async function request(c, question, history, signal, ground) {
@@ -83,7 +122,7 @@ async function request(c, question, history, signal, ground) {
       ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
       { role: 'user', parts: [{ text: question }] },
     ],
-    generationConfig: { maxOutputTokens: c.maxTokens, temperature: 0.7 },
+    generationConfig: { maxOutputTokens: c.maxTokens, temperature: c.temperature },
   };
   if (c.thinkingBudget !== '') {
     body.generationConfig.thinkingConfig = { thinkingBudget: Number(c.thinkingBudget) };
@@ -115,4 +154,4 @@ async function request(c, question, history, signal, ground) {
   return text.trim();
 }
 
-module.exports = { ask, forSpeech, config };
+module.exports = { ask, askDetailed, listModels, forSpeech, config, DEFAULT_SYSTEM };

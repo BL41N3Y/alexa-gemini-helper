@@ -1,6 +1,9 @@
 const express = require('express');
 const { ExpressAdapter } = require('ask-sdk-express-adapter');
+const path = require('path');
 const { buildSkill } = require('./skill');
+const settings = require('./settings');
+const gemini = require('./gemini');
 
 const PORT = Number(process.env.PORT || 3000);
 const SKILL_ID = (process.env.ALEXA_SKILL_ID || '').trim();
@@ -19,6 +22,58 @@ app.use('/alexa', (req, res, next) => {
 
 app.get('/', (_req, res) => res.type('text').send('Gemini Helper: an Alexa skill endpoint.\n'));
 app.get('/health', (_req, res) => res.json({ ok: true, configured: hasKey && Boolean(SKILL_ID) }));
+
+// Settings page. Reached only through the reverse proxy's basic-auth gate on
+// /settings; POSTs must also be same-origin JSON (blocks cross-site requests
+// that would ride on the browser's saved basic-auth login).
+const sameOrigin = (req, res, next) => {
+  const origin = req.get('origin');
+  const host = req.get('x-forwarded-host') || req.get('host');
+  if (!req.is('application/json') || (origin && new URL(origin).host !== host)) {
+    return res.status(403).json({ error: 'forbidden' });
+  }
+  return next();
+};
+const api = express.Router();
+api.use(express.json({ limit: '32kb' }));
+api.get('/state', (_req, res) => res.json({
+  settings: settings.get(),
+  defaults: settings.defaults(),
+  defaultSystemPrompt: gemini.DEFAULT_SYSTEM,
+  info: {
+    invocationName: process.env.INVOCATION_NAME || 'gemini assistant',
+    geminiKey: hasKey,
+    skillId: Boolean(SKILL_ID),
+  },
+}));
+api.get('/models', async (_req, res) => {
+  try { res.json({ models: await gemini.listModels() }); } catch (e) { res.status(502).json({ error: e.message }); }
+});
+api.post('/test', sameOrigin, async (req, res) => {
+  const question = String(req.body?.question || '').trim().slice(0, 500);
+  if (!question) return res.status(400).json({ error: 'Type a question to test.' });
+  const s = settings.get(req.body?.settings);
+  const t0 = Date.now();
+  try {
+    const r = await gemini.askDetailed(question, [], AbortSignal.timeout(s.timeoutMs), req.body?.settings);
+    return res.json({ ok: true, ms: Date.now() - t0, text: gemini.forSpeech(r.text), model: r.model,
+      grounded: r.grounded, searchRefused: r.searchRefused, withinLimit: Date.now() - t0 <= s.timeoutMs });
+  } catch (e) {
+    const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
+    return res.json({ ok: false, ms: Date.now() - t0, error: timedOut
+      ? `No answer within ${s.timeoutMs} ms, so Alexa would say it took too long.` : e.message });
+  }
+});
+api.post('/save', sameOrigin, (req, res) => {
+  const saved = settings.save(req.body?.settings || {});
+  console.log(`settings saved: model=${saved.model} grounding=${saved.grounding}`);
+  res.json({ settings: saved });
+});
+api.post('/reset', sameOrigin, (_req, res) => res.json({ settings: settings.reset() }));
+app.use('/settings/api', api);
+app.get(['/settings', '/settings/'], (_req, res) => {
+  res.set('cache-control', 'no-store').sendFile(path.join(__dirname, 'public', 'settings.html'));
+});
 
 if (SKILL_ID) {
   // Signature and timestamp verification on (Amazon requires both); the skill
