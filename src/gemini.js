@@ -154,4 +154,75 @@ async function request(c, question, history, signal, ground) {
   return text.trim();
 }
 
-module.exports = { ask, askDetailed, listModels, forSpeech, config, DEFAULT_SYSTEM };
+// Free / paid labels. The Gemini API doesn't publish which models a key's
+// tier includes, so each model gets a tiny 1-token request with this key:
+//   ok            -> the key can use it (free, if the key is a free-tier key)
+//   paid          -> 429 with a quota limit of 0: not in the free tier
+//   quota         -> 429 with a real limit: free, but today's allowance is used
+//   busy / slow   -> reachable but overloaded (503) or too slow for Alexa
+//   unavailable   -> 404/400, e.g. retired for new users
+// The key counts as free-tier if any model comes back "paid".
+const PROBE_TTL_MS = 24 * 60 * 60 * 1000;
+let probe = { at: 0, running: false, results: {}, keyTier: 'unknown' };
+
+async function probeOne(key, id) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`${API}/models/${encodeURIComponent(id)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Say OK.' }] }], generationConfig: { maxOutputTokens: 16 } }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const ms = Date.now() - t0;
+    if (res.ok) return { status: ms > 6000 ? 'slow' : 'ok', ms };
+    const data = await res.json().catch(() => ({}));
+    const msg = data?.error?.message || '';
+    if (res.status === 429) {
+      const limits = (data?.error?.details || []).flatMap((d) => d.violations || []).map((v) => String(v.quotaValue));
+      const zero = limits.includes('0') || /limit:\s*0\b/.test(msg);
+      return { status: zero ? 'paid' : 'quota', ms };
+    }
+    if (res.status === 503) return { status: 'busy', ms };
+    if (res.status === 403) return { status: 'paid', ms };
+    if (res.status === 404 || /no longer available|not found|not supported/i.test(msg)) return { status: 'unavailable', ms };
+    return { status: 'error', ms, detail: `${res.status} ${msg.slice(0, 80)}` };
+  } catch (e) {
+    return { status: 'slow', ms: Date.now() - t0 };
+  }
+}
+
+/** Starts a background check of every listed model (unless fresh or running). */
+function startProbe(force) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key || probe.running || (!force && Date.now() - probe.at < PROBE_TTL_MS)) return;
+  probe.running = true;
+  (async () => {
+    try {
+      const ids = (await listModels()).map((m) => m.id);
+      const results = {};
+      let next = 0;
+      const worker = async () => {
+        while (next < ids.length) {
+          const id = ids[next++];
+          results[id] = await probeOne(key, id);
+          probe.results = { ...probe.results, [id]: results[id] };
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, worker));
+      const statuses = Object.values(results).map((r) => r.status);
+      probe = { at: Date.now(), running: false, results,
+        keyTier: statuses.includes('paid') ? 'free' : statuses.includes('ok') ? 'paid' : 'unknown' };
+      console.log(`model check: key tier ${probe.keyTier}, ${statuses.filter((x) => x === 'ok').length}/${ids.length} usable`);
+    } catch (e) {
+      console.warn('model check failed:', e.message);
+      probe.running = false;
+    }
+  })();
+}
+
+function probeState() {
+  return { checkedAt: probe.at || null, running: probe.running, keyTier: probe.keyTier, results: probe.results };
+}
+
+module.exports = { ask, askDetailed, listModels, startProbe, probeState, forSpeech, config, DEFAULT_SYSTEM };

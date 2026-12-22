@@ -51,7 +51,7 @@
     <h2>Model</h2>
     <label for="model">Gemini model</label>
     <select id="model" name="model"><option>Loading models…</option></select>
-    <div class="hint" id="modelHint">Lists every text model your API key can use. On the free tier, gemini-3.1-flash-lite was the most reliable in testing; newer Flash models often time out.</div>
+    <div class="hint" id="modelHint"></div>
 
     <label class="check"><input type="checkbox" id="grounding" name="grounding">
       <span>Use Google Search for live information<div class="hint">Weather, news, sport, prices. Needs a paid (billing-enabled) key; on the free tier the skill falls back to answering without it.</div></span></label>
@@ -168,16 +168,51 @@ async function load() {
   if (!state.info.skillId) bits.push('<span class="bad">Alexa skill ID not set</span>');
   $('info').innerHTML = bits.length ? '· ' + bits.join(' · ') : '';
   fill(state.settings);
+  await loadModels();
+  markDirty();
+}
+
+const LABEL = {
+  free: { ok: 'Free', busy: 'Free · busy right now', slow: 'Free · too slow for Alexa', quota: 'Free · daily limit reached',
+          paid: 'Paid only', unavailable: 'Not available', error: 'Error' },
+  paid: { ok: 'Works with your paid key', busy: 'Busy right now', slow: 'Too slow for Alexa', quota: 'Quota reached',
+          paid: 'Not enabled for this key', unavailable: 'Not available', error: 'Error' },
+};
+const ORDER = { ok: 0, busy: 1, slow: 2, quota: 3, paid: 4, error: 5, unavailable: 6 };
+let pollTimer = null;
+async function loadModels(recheck) {
+  const sel = $('model');
   try {
-    const { models } = await api('models');
-    const sel = $('model'); sel.innerHTML = '';
-    for (const m of models) sel.add(new Option(m.name && m.name !== m.id ? `${m.id} — ${m.name}` : m.id, m.id));
-    ensureOption(state.settings.model); sel.value = state.settings.model;
+    const { models, check } = await api('models' + (recheck ? '?recheck=1' : ''));
+    const keep = sel.value || state.settings.model;
+    const tier = check.keyTier === 'paid' ? 'paid' : 'free';
+    const rows = models.map((m) => ({ ...m, r: check.results[m.id] }));
+    if (check.checkedAt && !check.running) rows.sort((a, b) => (ORDER[a.r?.status] ?? 9) - (ORDER[b.r?.status] ?? 9) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    sel.innerHTML = '';
+    for (const m of rows) {
+      const r = m.r;
+      let tag = r ? LABEL[tier][r.status] || r.status : (check.running ? 'checking…' : '');
+      if (r && (r.status === 'ok' || r.status === 'slow')) tag += ` · ${(r.ms / 1000).toFixed(1)} s`;
+      const o = new Option(`${m.id}${tag ? `  —  ${tag}` : ''}`, m.id);
+      if (r && ['paid', 'unavailable'].includes(r.status)) o.style.color = 'gray';
+      sel.add(o);
+    }
+    ensureOption(keep); sel.value = keep;
+    const when = check.checkedAt ? new Date(check.checkedAt).toLocaleString() : null;
+    const tierText = check.keyTier === 'free' ? 'Your API key is on the <b>free tier</b>.'
+      : check.keyTier === 'paid' ? 'Your API key has <b>billing enabled</b>, so free/paid can\'t be told apart; labels show what works.' : '';
+    $('modelHint').innerHTML = check.running
+      ? `Checking which models your key can use (${Object.keys(check.results).length}/${models.length})…`
+      : `${tierText} Labels come from a 1-token test of each model with your key${when ? ` on ${esc(when)}` : ''}. `
+        + `"Free" models still have daily limits; the time shown is that one test. `
+        + `<button type="button" class="linkish" id="recheck">Recheck now</button>`;
+    const rc = $('recheck'); if (rc) rc.onclick = () => loadModels(true);
+    clearTimeout(pollTimer);
+    if (check.running || recheck) pollTimer = setTimeout(() => loadModels(), 2500);
   } catch (e) {
-    $('model').innerHTML = ''; ensureOption(state.settings.model); $('model').value = state.settings.model;
+    sel.innerHTML = ''; ensureOption(state.settings.model); sel.value = state.settings.model;
     $('modelHint').innerHTML = `<span class="bad">Could not list models: ${esc(e.message)}</span>`;
   }
-  markDirty();
 }
 
 $('f').addEventListener('input', markDirty);

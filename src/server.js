@@ -46,8 +46,12 @@ api.get('/state', (_req, res) => res.json({
     skillId: Boolean(SKILL_ID),
   },
 }));
-api.get('/models', async (_req, res) => {
-  try { res.json({ models: await gemini.listModels() }); } catch (e) { res.status(502).json({ error: e.message }); }
+api.get('/models', async (req, res) => {
+  try {
+    const models = await gemini.listModels();
+    gemini.startProbe(req.query.recheck === '1');
+    res.json({ models, check: gemini.probeState() });
+  } catch (e) { res.status(502).json({ error: e.message }); }
 });
 api.post('/test', sameOrigin, async (req, res) => {
   const question = String(req.body?.question || '').trim().slice(0, 500);
