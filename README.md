@@ -5,9 +5,11 @@ answer back, with the text shown on Echo Show screens. It runs as a small
 Node.js web service on your own server (no AWS Lambda, no Alexa-hosted code;
 Amazon stopped creating new Alexa-hosted skills on 8 December 2026).
 
-    "Alexa, ask Gemini what's a good dinner with chicken and rice?"
-    "Alexa, ask Gemini to explain how tides work."
-    "Alexa, open Gemini"  →  then just keep talking; say "stop" when done.
+    "Alexa, ask Gemini Helper what's a good dinner with chicken and rice?"
+    "Alexa, ask Gemini Helper to explain how tides work."
+    "Alexa, open Gemini Helper"  →  then just keep talking; say "stop" when done.
+
+(The invocation name is "gemini helper": the console refuses one-word names.)
 
 Follow-up questions work while the session is open (it keeps the last few turns).
 
@@ -58,5 +60,5 @@ Follow-up questions work while the session is open (it keeps the last few turns)
 
     npm install
     npm test
-    npm run model -- gemini     # regenerate the interaction model
+    npm run model -- "gemini helper"    # regenerate the interaction model
     ALEXA_SKILL_ID=… GEMINI_API_KEY=… npm start
