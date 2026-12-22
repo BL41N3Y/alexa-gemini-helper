@@ -67,7 +67,12 @@ async function request(c, question, history, signal, ground) {
     timeZone: process.env.TZ || 'Australia/Brisbane',
     dateStyle: 'full', timeStyle: 'short',
   });
-  const system = `${c.system} The current date and time is ${now}. ${c.extra}`.trim();
+  const live = ground
+    ? 'Use Google Search for anything current, such as weather, news, sport, prices or opening hours.'
+    : 'You have no internet access and no live data. If asked about current weather, news, sport scores, '
+      + 'prices, traffic or anything else that changes day to day, say briefly that you cannot check live '
+      + 'information right now, rather than guessing.';
+  const system = `${c.system} The current date and time is ${now}. ${live} ${c.extra}`.trim();
 
   const body = {
     systemInstruction: { parts: [{ text: system }] },

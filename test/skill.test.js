@@ -4,6 +4,7 @@ const assert = require('node:assert');
 process.env.GEMINI_API_KEY = 'test-key';
 const SKILL = 'amzn1.ask.skill.test';
 let lastBody;
+let lastSystem;
 global.fetch = async (url, opts) => {
   lastBody = JSON.parse(opts.body);
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '**Paris** is the capital.' }] } }] }) };
@@ -49,12 +50,13 @@ test('escapes ssml', async () => {
 test('falls back to no grounding when search is refused with 429', async () => {
   const calls = [];
   global.fetch = async (url, opts) => {
-    const b = JSON.parse(opts.body); calls.push(Boolean(b.tools));
+    const b = JSON.parse(opts.body); calls.push(Boolean(b.tools)); lastSystem = b.systemInstruction.parts[0].text;
     if (b.tools) return { ok: false, status: 429, statusText: 'Too Many Requests', json: async () => ({ error: { message: 'quota' } }) };
     return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Paris.' }] } }] }) };
   };
   const r = await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of France')));
   assert.deepEqual(calls, [true, false]);
+  assert.match(lastSystem, /no live data/);
   assert.match(r.response.outputSpeech.ssml, /Paris\./);
   await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of Spain')));
   assert.deepEqual(calls, [true, false, false]);
