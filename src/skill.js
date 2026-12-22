@@ -2,6 +2,7 @@ const Alexa = require('ask-sdk-core');
 const brain = require('./brain');
 const { carrierFor } = require('./carriers');
 const settings = require('./settings');
+const screen = require('./screen');
 
 const THINKING_NOTICE_MS = Number(process.env.THINKING_NOTICE_MS || 2500);
 const REPROMPT = 'Anything else?';
@@ -11,48 +12,10 @@ const CHIME_SSML = `<audio src="${brain.META.chime}"/> `;
 
 const escapeSsml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const APL_DOC = {
-  type: 'APL',
-  version: '2023.3',
-  theme: 'dark',
-  mainTemplate: {
-    parameters: ['payload'],
-    items: [{
-      type: 'Container',
-      width: '100vw',
-      height: '100vh',
-      paddingLeft: '32dp',
-      paddingRight: '32dp',
-      paddingTop: '20dp',
-      paddingBottom: '16dp',
-      items: [
-        { type: 'Text', text: '${payload.q}', fontSize: '20dp', color: '#8AB4F8', maxLines: 2 },
-        {
-          type: 'ScrollView',
-          grow: 1,
-          shrink: 1,
-          paddingTop: '10dp',
-          item: { type: 'Text', text: '${payload.a}', fontSize: '26dp', color: '#FFFFFF' },
-        },
-      ],
-    }],
-  },
-};
-
-function hasScreen(handlerInput) {
-  const ifaces = Alexa.getSupportedInterfaces(handlerInput.requestEnvelope) || {};
-  return Boolean(ifaces['Alexa.Presentation.APL']);
-}
-
-function show(handlerInput, builder, q, a) {
-  if (hasScreen(handlerInput)) {
-    builder.addDirective({
-      type: 'Alexa.Presentation.APL.RenderDocument',
-      token: 'assistantAnswer',
-      document: APL_DOC,
-      datasources: { payload: { q, a } },
-    });
-  } else {
+function show(handlerInput, builder, q, a, extra = {}) {
+  if (screen.supportsApl(handlerInput)) {
+    builder.addDirective(screen.directive({ q, a, ...extra }));
+  } else if (!extra.kind) {
     builder.withSimpleCard(brain.META.name, `${q}\n\n${a}`);
   }
 }
@@ -81,9 +44,10 @@ async function answer(handlerInput, question) {
   const deadline = setTimeout(() => ctl.abort(), s.timeoutMs);
   const notice = setTimeout(() => progressive(handlerInput, 'One moment.'), THINKING_NOTICE_MS);
   const t0 = Date.now();
-  let reply;
+  let reply; let detail = {};
   try {
-    reply = brain.forSpeech(await brain.ask(question, history, ctl.signal));
+    detail = await brain.askDetailed(question, history, ctl.signal);
+    reply = brain.forSpeech(detail.text);
     console.log(`answered in ${Date.now() - t0} ms (${question.length} chars in, ${reply.length} out)`);
   } catch (e) {
     const timedOut = ctl.signal.aborted;
@@ -95,6 +59,7 @@ async function answer(handlerInput, question) {
       : /spending cap|quota|429/i.test(e.message)
         ? "Gemini Assistant here, but Google says this project's Gemini spending cap or quota has been reached. Check the spend settings in Google A I Studio."
         : `Sorry, ${brain.META.name} could not reach ${brain.META.short} just then. Please try again.`;
+    show(handlerInput, rb, question, speech, { kind: 'error' });
     return rb.speak(speech).reprompt(REPROMPT).getResponse();
   } finally {
     clearTimeout(deadline);
@@ -106,7 +71,7 @@ async function answer(handlerInput, question) {
   handlerInput.attributesManager.setSessionAttributes(attrs);
 
   rb.speak((s.chime ? CHIME_SSML : '') + escapeSsml(reply));
-  show(handlerInput, rb, question, reply);
+  show(handlerInput, rb, question, reply, { model: detail.model, searched: detail.grounded });
   if (s.keepOpen) rb.reprompt(REPROMPT);
   else rb.withShouldEndSession(true);
   return rb.getResponse();
@@ -130,10 +95,18 @@ const AskHandler = {
 
 const LaunchHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
-  handle: (h) => h.responseBuilder
-    .speak(`${brain.META.name} here. What would you like to know?`)
-    .reprompt('What would you like to ask?')
-    .getResponse(),
+  handle: (h) => {
+    const rb = h.responseBuilder;
+    show(h, rb, '', 'What would you like to know?', { kind: 'welcome' });
+    return rb.speak(`${brain.META.name} here. What would you like to know?`).reprompt('What would you like to ask?').getResponse();
+  },
+};
+
+// Tapping an example question on the Echo Show welcome screen.
+const TouchHandler = {
+  canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'Alexa.Presentation.APL.UserEvent'
+    && (h.requestEnvelope.request.arguments || [])[0] === 'ask',
+  handle: (h) => answer(h, String(h.requestEnvelope.request.arguments[1] || '').slice(0, 300)),
 };
 
 const YesHandler = {
@@ -197,7 +170,7 @@ const LogRequest = {
 function buildSkill(skillId) {
   const b = Alexa.SkillBuilders.custom()
     .addRequestHandlers(
-      LaunchHandler, AskHandler, YesHandler, HelpHandler, StopHandler,
+      LaunchHandler, AskHandler, TouchHandler, YesHandler, HelpHandler, StopHandler,
       FallbackHandler, SessionEndedHandler,
     )
     .addErrorHandlers(ErrorHandler)

@@ -7,10 +7,11 @@ let lastKey;
 const SKILL = 'amzn1.ask.skill.test';
 let lastBody;
 let lastSystem;
-global.fetch = async (url, opts) => {
+const defaultFetch = async (url, opts) => {
   lastBody = JSON.parse(opts.body); lastKey = opts.headers['x-goog-api-key'];
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '**Paris** is the capital.' }] } }] }) };
 };
+global.fetch = defaultFetch;
 const { buildSkill } = require('../src/skill');
 
 const env = (request, { appId = SKILL, screen = true, attrs = {} } = {}) => ({
@@ -72,4 +73,37 @@ test('uses the free key by default and the paid key when chosen', async () => {
   assert.equal(lastKey, 'free-key');
   await gemini.ask('q', [], null, { grounding: false, apiKey: 'paid' });
   assert.equal(lastKey, 'paid-key');
+});
+
+test('Echo Show: answer screen carries icon, model and theme', async () => {
+  global.fetch = defaultFetch;
+  const r = await buildSkill(SKILL).invoke(env(intent('AskWhatIntent', 'is the capital of France')));
+  const d = r.response.directives[0];
+  const p = d.datasources.payload;
+  assert.equal(d.token, 'gemini-answer');
+  assert.equal(p.a, 'Paris is the capital.');
+  assert.equal(p.q, 'what is the capital of France');
+  assert.match(p.icon, /^https:\/\/.+\/gemini\/icon\.png$/);
+  assert.match(p.meta, /gemini/);
+  assert.equal(p.examples.length, 0);
+  assert.ok(p.theme.accent);
+});
+
+test('Echo Show: welcome screen with tappable examples; tap asks the question', async () => {
+  global.fetch = defaultFetch;
+  const w = await buildSkill(SKILL).invoke(env({ type: 'LaunchRequest' }));
+  const p = w.response.directives[0].datasources.payload;
+  assert.equal(w.response.directives[0].token, 'gemini-welcome');
+  assert.ok(p.examples.length >= 3);
+  const t = await buildSkill(SKILL).invoke(env({ type: 'Alexa.Presentation.APL.UserEvent', token: 'gemini-welcome', arguments: ['ask', p.examples[1]] }));
+  assert.equal(lastBody.contents.at(-1).parts[0].text, p.examples[1]);
+  assert.match(t.response.outputSpeech.ssml, /Paris/);
+  assert.equal(t.response.directives[0].token, 'gemini-answer');
+});
+
+test('Echo Show: no screen directive on Echo Dot launch', async () => {
+  global.fetch = defaultFetch;
+  const w = await buildSkill(SKILL).invoke(env({ type: 'LaunchRequest' }, { screen: false }));
+  assert.equal((w.response.directives || []).length, 0);
+  assert.equal(w.response.card, undefined);
 });
