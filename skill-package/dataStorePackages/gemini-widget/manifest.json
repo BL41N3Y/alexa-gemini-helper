@@ -1,0 +1,75 @@
+{
+  "manifest": {
+    "id": "gemini-widget",
+    "version": "1.0.0",
+    "installStateChanges": "INFORM",
+    "updateStateChanges": "INFORM",
+    "presentationDefinitions": [
+      {
+        "url": "presentations/default.tpl"
+      }
+    ],
+    "appliesTo": "${viewport.mode == 'HUB'}"
+  },
+  "packageVersion": "1.0",
+  "packageType": "APL_PACKAGE",
+  "publishingInformation": {
+    "schemaVersion": "1.0",
+    "locales": {
+      "en-AU": [
+        {
+          "targetViewport": "WIDGET_M",
+          "metadata": {
+            "name": "Gemini Assistant",
+            "description": "Your last Gemini Assistant question and answer. Tap to ask another.",
+            "keywords": [
+              "gemini assistant",
+              "assistant",
+              "questions"
+            ],
+            "iconUri": "https://alexa.craigblain.dev/gemini/icon.png",
+            "previews": [
+              "https://alexa.craigblain.dev/gemini/widget-preview.png"
+            ]
+          }
+        }
+      ],
+      "en-US": [
+        {
+          "targetViewport": "WIDGET_M",
+          "metadata": {
+            "name": "Gemini Assistant",
+            "description": "Your last Gemini Assistant question and answer. Tap to ask another.",
+            "keywords": [
+              "gemini assistant",
+              "assistant",
+              "questions"
+            ],
+            "iconUri": "https://alexa.craigblain.dev/gemini/icon.png",
+            "previews": [
+              "https://alexa.craigblain.dev/gemini/widget-preview.png"
+            ]
+          }
+        }
+      ],
+      "en-GB": [
+        {
+          "targetViewport": "WIDGET_M",
+          "metadata": {
+            "name": "Gemini Assistant",
+            "description": "Your last Gemini Assistant question and answer. Tap to ask another.",
+            "keywords": [
+              "gemini assistant",
+              "assistant",
+              "questions"
+            ],
+            "iconUri": "https://alexa.craigblain.dev/gemini/icon.png",
+            "previews": [
+              "https://alexa.craigblain.dev/gemini/widget-preview.png"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

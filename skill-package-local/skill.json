@@ -4,52 +4,71 @@
     "apis": {
       "custom": {
         "endpoint": {
-          "uri": "https://local.craigblain.dev/alexa",
-          "sslCertificateType": "Wildcard"
+          "sslCertificateType": "Wildcard",
+          "uri": "https://alexa.craigblain.dev/local/alexa"
         },
-        "regions": {
-          "NA": {
-            "endpoint": {
-              "uri": "https://local.craigblain.dev/alexa",
-              "sslCertificateType": "Wildcard"
-            }
+        "interfaces": [
+          {
+            "supportedViewports": [
+              {
+                "maxHeight": 1280,
+                "maxWidth": 1920,
+                "minHeight": 480,
+                "minWidth": 960,
+                "mode": "HUB",
+                "shape": "RECTANGLE"
+              },
+              {
+                "maxHeight": 480,
+                "maxWidth": 480,
+                "minHeight": 480,
+                "minWidth": 480,
+                "mode": "HUB",
+                "shape": "ROUND"
+              }
+            ],
+            "type": "ALEXA_PRESENTATION_APL"
           },
+          {
+            "type": "ALEXA_DATASTORE_PACKAGEMANAGER",
+            "packages": [
+              {
+                "id": "local-widget"
+              }
+            ]
+          },
+          {
+            "type": "ALEXA_DATA_STORE"
+          },
+          {
+            "type": "ALEXA_EXTENSION",
+            "requestedExtensions": [
+              {
+                "uri": "alexaext:datastore:10"
+              }
+            ]
+          }
+        ],
+        "regions": {
           "EU": {
             "endpoint": {
-              "uri": "https://local.craigblain.dev/alexa",
-              "sslCertificateType": "Wildcard"
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/local/alexa"
+            }
+          },
+          "NA": {
+            "endpoint": {
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/local/alexa"
             }
           },
           "FE": {
             "endpoint": {
-              "uri": "https://local.craigblain.dev/alexa",
-              "sslCertificateType": "Wildcard"
+              "sslCertificateType": "Wildcard",
+              "uri": "https://alexa.craigblain.dev/local/alexa"
             }
           }
-        },
-        "interfaces": [
-          {
-            "type": "ALEXA_PRESENTATION_APL",
-            "supportedViewports": [
-              {
-                "mode": "HUB",
-                "shape": "RECTANGLE",
-                "minWidth": 960,
-                "maxWidth": 1920,
-                "minHeight": 480,
-                "maxHeight": 1280
-              },
-              {
-                "mode": "HUB",
-                "shape": "ROUND",
-                "minWidth": 480,
-                "maxWidth": 480,
-                "minHeight": 480,
-                "maxHeight": 480
-              }
-            ]
-          }
-        ]
+        }
       }
     },
     "publishingInformation": {

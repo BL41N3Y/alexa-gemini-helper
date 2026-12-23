@@ -3,6 +3,7 @@ const brain = require('./brain');
 const { carrierFor } = require('./carriers');
 const settings = require('./settings');
 const screen = require('./screen');
+const widget = require('./widget');
 
 const THINKING_NOTICE_MS = Number(process.env.THINKING_NOTICE_MS || 2500);
 const REPROMPT = 'Anything else?';
@@ -70,6 +71,7 @@ async function answer(handlerInput, question) {
   attrs.history = s.maxHistoryTurns ? history.slice(-s.maxHistoryTurns * 2) : [];
   handlerInput.attributesManager.setSessionAttributes(attrs);
 
+  widget.remember(handlerInput, question, reply);
   rb.speak((s.chime ? CHIME_SSML : '') + escapeSsml(reply));
   show(handlerInput, rb, question, reply, { model: detail.model, searched: detail.grounded });
   if (s.keepOpen) rb.reprompt(REPROMPT);
@@ -107,6 +109,13 @@ const TouchHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'Alexa.Presentation.APL.UserEvent'
     && (h.requestEnvelope.request.arguments || [])[0] === 'ask',
   handle: (h) => answer(h, String(h.requestEnvelope.request.arguments[1] || '').slice(0, 300)),
+};
+
+// Tapping the home-screen widget (anywhere but its example chip) opens the skill.
+const OpenHandler = {
+  canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'Alexa.Presentation.APL.UserEvent'
+    && (h.requestEnvelope.request.arguments || [])[0] === 'open',
+  handle: (h) => LaunchHandler.handle(h),
 };
 
 const YesHandler = {
@@ -163,14 +172,16 @@ const LogRequest = {
   process(h) {
     const r = h.requestEnvelope.request;
     const slot = r.intent?.slots?.query?.value;
-    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}`);
+    const v = h.requestEnvelope.context?.Viewport;
+    const screenInfo = v ? ` [${v.shape || ''} ${v.pixelWidth}x${v.pixelHeight}${r.source?.type ? ' from ' + r.source.type : ''}]` : '';
+    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}${screenInfo}`);
   },
 };
 
 function buildSkill(skillId) {
   const b = Alexa.SkillBuilders.custom()
     .addRequestHandlers(
-      LaunchHandler, AskHandler, TouchHandler, YesHandler, HelpHandler, StopHandler,
+      LaunchHandler, AskHandler, TouchHandler, OpenHandler, widget.PackageHandler, YesHandler, HelpHandler, StopHandler,
       FallbackHandler, SessionEndedHandler,
     )
     .addErrorHandlers(ErrorHandler)

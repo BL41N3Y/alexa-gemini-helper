@@ -34,6 +34,10 @@ r.get('/', (_req, res) => res.redirect(302, `${BASE}/settings/`));
 const ICON = path.join(__dirname, 'public', 'icons', `${SLUG}.png`);
 r.get('/icon.png', (_req, res) => res.set('cache-control', 'public, max-age=86400')
   .sendFile(fs.existsSync(ICON) ? ICON : path.join(__dirname, 'public', 'icons', 'default.png')));
+// Picture of the home-screen widget, shown in the Echo Show's Widget Gallery.
+const PREVIEW = path.join(__dirname, 'public', 'icons', `${SLUG}-widget.png`);
+r.get('/widget-preview.png', (_req, res) => res.set('cache-control', 'public, max-age=86400')
+  .sendFile(fs.existsSync(PREVIEW) ? PREVIEW : ICON));
 
 // Settings page. Reached only through the reverse proxy's basic-auth gate on
 // /settings; POSTs must also be same-origin JSON (blocks cross-site requests

@@ -1,0 +1,14 @@
+{
+  "payload": {
+    "name": "Gemini Assistant",
+    "invocation": "gemini assistant",
+    "icon": "https://alexa.craigblain.dev/gemini/icon.png",
+    "theme": {
+      "from": "#0E1A3A",
+      "to": "#2A1850",
+      "accent": "#8AB4F8",
+      "chip": "#22305C"
+    },
+    "example": "What's in the news today?"
+  }
+}

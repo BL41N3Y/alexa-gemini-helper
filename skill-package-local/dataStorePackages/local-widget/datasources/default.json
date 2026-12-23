@@ -1,0 +1,14 @@
+{
+  "payload": {
+    "name": "Local Assistant",
+    "invocation": "local assistant",
+    "icon": "https://alexa.craigblain.dev/local/icon.png",
+    "theme": {
+      "from": "#082624",
+      "to": "#12403C",
+      "accent": "#5EEAD4",
+      "chip": "#14504A"
+    },
+    "example": "Give me a fun fact about space"
+  }
+}
