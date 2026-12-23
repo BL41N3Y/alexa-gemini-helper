@@ -81,6 +81,7 @@ api.get('/state', wrap(async () => ({
   echos: sp.echos(),
 })));
 api.get('/player/url', wrap(async (req) => ({ url: sp.streamUrl(String(req.query.pid)) })));
+api.post('/player/restart', sameOrigin, wrap(async (req) => { players.get(String(req.body?.pid))?.restart(); return { ok: true }; }));
 api.post('/echos', sameOrigin, wrap(async (req) => ({ echos: sp.setEchos(req.body?.echos) })));
 api.post('/player/stop', sameOrigin, wrap(async (req) => { const pl = players.get(String(req.body?.pid)); if (pl) await pl.api('POST', '/player/pause').catch(() => {}); return { ok: true }; }));
 api.post('/people', sameOrigin, wrap(async (req) => { const people = sp.setPeople(req.body?.people); players.sync(people); return { people }; }));

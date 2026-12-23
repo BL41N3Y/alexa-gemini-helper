@@ -162,7 +162,7 @@ function renderPlayer(p, box) {
       + (pl.listeners ? ` · streaming to ${pl.listeners} device${pl.listeners > 1 ? 's' : ''}` : '');
   } else if (pl.pairing) {
     h = `<span class="warn">Player not signed in.</span> ${esc(p.name)}: open <a href="${esc(pl.pairing.url)}" target="_blank" rel="noopener">${esc(pl.pairing.url)}</a> while signed in to <b>your own</b> Spotify`
-      + `${pl.pairing.code ? ` and enter code <b>${esc(pl.pairing.code)}</b>` : ''} (expires ${esc(new Date(pl.pairing.expires_at).toLocaleTimeString())}).`;
+      + `${pl.pairing.code ? ` and enter code <b>${esc(pl.pairing.code)}</b>` : ''} (expires ${esc(new Date(pl.pairing.expires_at).toLocaleTimeString())}). <button type="button" class="linkish" data-r>New code</button>`;
   } else {
     h = `<span class="warn">Player starting…</span>${pl.error ? ` <span class="hint">${esc(pl.error)}</span>` : ''}`;
   }
@@ -171,6 +171,8 @@ function renderPlayer(p, box) {
     <details style="margin-top:4px"><summary class="hint">Player log</summary><pre class="hint" style="white-space:pre-wrap;margin:4px 0">${esc((pl.log || []).join('\n'))}</pre></details>`;
   const l = box.querySelector('[data-l]');
   if (l) l.onclick = async () => { const a = box.querySelector('audio'); a.src = (await api(`player/url?pid=${encodeURIComponent(p.id)}`)).url; a.classList.remove('hide'); a.play(); };
+  const rs = box.querySelector('[data-r]');
+  if (rs) rs.onclick = async () => { await api('player/restart', { pid: p.id }); setTimeout(load, 4000); };
   const x = box.querySelector('[data-x]');
   if (x) x.onclick = async () => { await api('player/stop', { pid: p.id }); setTimeout(load, 800); };
 }

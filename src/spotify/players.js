@@ -161,6 +161,9 @@ class Player {
     res.on('close', done); req.on('close', done);
   }
 
+  /** Restarts go-librespot (e.g. for a fresh pairing code); the exit handler respawns it. */
+  restart() { this.restarts = 0; this.note('restart requested'); this.proc?.kill(); }
+
   async api(method, p, body) {
     const res = await fetch(`http://127.0.0.1:${this.port}${p}`, {
       method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,

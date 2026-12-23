@@ -1,0 +1,103 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "en-AU": {
+          "name": "Family Music",
+          "summary": "Plays each family member's own Spotify on the Echo you are talking to, so different rooms can play different Spotify accounts at once.",
+          "description": "Family Music plays each person's own Spotify account on the Echo you are talking to. Each family member has a private Spotify player on a home server, and the skill streams it to that Echo, so several rooms can play different accounts at the same time while Drop In, groups and routines keep working.\n\nTry:\n- \"Alexa, ask Family Music to play Zac's Spotify\"\n- \"Alexa, ask Family Music to play Taylor Swift\" (uses the Spotify of whoever this Echo is assigned to)\n- While it plays: \"Alexa, pause\", \"Alexa, resume\", \"Alexa, next\".",
+          "examplePhrases": [
+            "Alexa, ask family music to play Craig's spotify",
+            "Alexa, ask family music to play Taylor Swift",
+            "Alexa, open family music"
+          ],
+          "keywords": [
+            "spotify",
+            "music",
+            "family"
+          ]
+        },
+        "en-US": {
+          "name": "Family Music",
+          "summary": "Plays each family member's own Spotify on the Echo you are talking to, so different rooms can play different Spotify accounts at once.",
+          "description": "Family Music plays each person's own Spotify account on the Echo you are talking to. Each family member has a private Spotify player on a home server, and the skill streams it to that Echo, so several rooms can play different accounts at the same time while Drop In, groups and routines keep working.\n\nTry:\n- \"Alexa, ask Family Music to play Zac's Spotify\"\n- \"Alexa, ask Family Music to play Taylor Swift\" (uses the Spotify of whoever this Echo is assigned to)\n- While it plays: \"Alexa, pause\", \"Alexa, resume\", \"Alexa, next\".",
+          "examplePhrases": [
+            "Alexa, ask family music to play Craig's spotify",
+            "Alexa, ask family music to play Taylor Swift",
+            "Alexa, open family music"
+          ],
+          "keywords": [
+            "spotify",
+            "music",
+            "family"
+          ]
+        },
+        "en-GB": {
+          "name": "Family Music",
+          "summary": "Plays each family member's own Spotify on the Echo you are talking to, so different rooms can play different Spotify accounts at once.",
+          "description": "Family Music plays each person's own Spotify account on the Echo you are talking to. Each family member has a private Spotify player on a home server, and the skill streams it to that Echo, so several rooms can play different accounts at the same time while Drop In, groups and routines keep working.\n\nTry:\n- \"Alexa, ask Family Music to play Zac's Spotify\"\n- \"Alexa, ask Family Music to play Taylor Swift\" (uses the Spotify of whoever this Echo is assigned to)\n- While it plays: \"Alexa, pause\", \"Alexa, resume\", \"Alexa, next\".",
+          "examplePhrases": [
+            "Alexa, ask family music to play Craig's spotify",
+            "Alexa, ask family music to play Taylor Swift",
+            "Alexa, open family music"
+          ],
+          "keywords": [
+            "spotify",
+            "music",
+            "family"
+          ]
+        }
+      },
+      "category": "STREAMING_SERVICE",
+      "isAvailableWorldwide": true,
+      "distributionCountries": [],
+      "testingInstructions": "Say: Alexa, ask Family Music to play Craig's Spotify. Requires the home server's players to be signed in."
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "en-AU": {},
+        "en-US": {},
+        "en-GB": {}
+      }
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://alexa.craigblain.dev/spotify/alexa",
+          "sslCertificateType": "Wildcard"
+        },
+        "regions": {
+          "NA": {
+            "endpoint": {
+              "uri": "https://alexa.craigblain.dev/spotify/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          },
+          "EU": {
+            "endpoint": {
+              "uri": "https://alexa.craigblain.dev/spotify/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          },
+          "FE": {
+            "endpoint": {
+              "uri": "https://alexa.craigblain.dev/spotify/alexa",
+              "sslCertificateType": "Wildcard"
+            }
+          }
+        },
+        "interfaces": [
+          {
+            "type": "AUDIO_PLAYER"
+          }
+        ]
+      }
+    }
+  }
+}
