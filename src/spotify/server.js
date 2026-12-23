@@ -5,7 +5,10 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { ExpressAdapter } = require('ask-sdk-express-adapter');
 const sp = require('./spotify');
+const players = require('./players');
+const { buildSkill } = require('./alexa');
 
 const PORT = Number(process.env.PORT || 3000);
 const SLUG = (process.env.SKILL_SLUG || 'spotify').replace(/[^a-z0-9-]/gi, '').toLowerCase();
@@ -72,8 +75,15 @@ api.use(express.json({ limit: '32kb' }));
 const wrap = (fn) => async (req, res) => {
   try { res.json(await fn(req)); } catch (e) { res.status(e.status && e.status < 500 ? 400 : 502).json({ error: e.message, reason: e.reason }); }
 };
-api.get('/state', wrap(async () => ({ configured: sp.configured(), redirect: sp.REDIRECT, skillId: Boolean(SKILL_ID), invocation: INVOCATION, people: sp.publicPeople() })));
-api.post('/people', sameOrigin, wrap(async (req) => ({ people: sp.setPeople(req.body?.people) })));
+api.get('/state', wrap(async () => ({
+  configured: sp.configured(), redirect: sp.REDIRECT, skillId: Boolean(SKILL_ID), invocation: INVOCATION, people: sp.publicPeople(),
+  players: Object.fromEntries(await Promise.all(players.all().map(async (pl) => [pl.pid, await pl.info()]))),
+  echos: sp.echos(),
+})));
+api.get('/player/url', wrap(async (req) => ({ url: sp.streamUrl(String(req.query.pid)) })));
+api.post('/echos', sameOrigin, wrap(async (req) => ({ echos: sp.setEchos(req.body?.echos) })));
+api.post('/player/stop', sameOrigin, wrap(async (req) => { const pl = players.get(String(req.body?.pid)); if (pl) await pl.api('POST', '/player/pause').catch(() => {}); return { ok: true }; }));
+api.post('/people', sameOrigin, wrap(async (req) => { const people = sp.setPeople(req.body?.people); players.sync(people); return { people }; }));
 api.post('/invite', sameOrigin, wrap(async (req) => sp.invite(String(req.body?.pid))));
 api.post('/disconnect', sameOrigin, wrap(async (req) => { sp.disconnect(String(req.body?.pid)); return { people: sp.publicPeople() }; }));
 api.get('/devices', wrap(async (req) => ({ devices: await sp.devices(String(req.query.pid)) })));
@@ -81,7 +91,21 @@ api.post('/play', sameOrigin, wrap(async (req) => sp.play(String(req.body?.pid),
 api.post('/pause', sameOrigin, wrap(async (req) => { await sp.pause(String(req.body?.pid), req.body?.deviceId && String(req.body.deviceId)); return { ok: true }; }));
 r.use('/settings/api', api);
 
-// The Alexa endpoint comes once the device test shows this approach works.
-r.post('/alexa', (_req, res) => res.status(503).json({ error: 'Alexa skill not set up yet' }));
+// Live MP3 of a person's player, for the Echo (signed, expiring link instead of a login).
+r.get('/stream/:file', (req, res) => {
+  const pid = req.params.file.replace(/\.mp3$/, '');
+  const pl = players.get(pid);
+  if (!pl || !sp.checkStream(pid, req.query.e, req.query.s)) return res.status(403).end();
+  pl.listen(req, res);
+});
+
+r.use('/alexa', (req, res, next) => {
+  const t0 = Date.now();
+  res.on('finish', () => console.log(`${req.method} ${req.originalUrl} -> ${res.statusCode} in ${Date.now() - t0} ms`));
+  next();
+});
+if (SKILL_ID) r.post('/alexa', new ExpressAdapter(buildSkill(SKILL_ID), true, true).getRequestHandlers());
+else r.post('/alexa', (_req, res) => res.status(503).json({ error: 'ALEXA_SKILL_ID is not configured' }));
 app.use(BASE, r);
+players.sync(sp.publicPeople());
 app.listen(PORT, () => console.log(`${NAME} (spotify) listening on :${PORT} at ${BASE}/ (spotify app: ${sp.configured() ? 'set' : 'MISSING'}, redirect ${sp.REDIRECT})`));

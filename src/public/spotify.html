@@ -70,6 +70,13 @@
     <div class="actions" style="margin-top:14px"><button type="button" id="edit">Edit people</button><span class="status" id="pstatus"></span></div>
   </section>
 
+  <section class="card">
+    <h2>Echo devices</h2>
+    <p class="hint">Each Echo appears here after it first talks to the skill: say <b>"Alexa, open __NAME__"</b> on it once. Name it and pick whose Spotify it plays when nobody is named.</p>
+    <div id="echos"></div>
+    <div class="actions" style="margin-top:10px"><button type="button" class="primary hide" id="saveEchos">Save Echo names</button><span class="status" id="estatus"></span></div>
+  </section>
+
   <section class="card hide" id="editor">
     <h2>Edit people</h2>
     <p class="hint">Name as you'd say it, plus the Spotify user ID and email you expect, so a wrong sign-in is caught. Removing a person forgets their Spotify sign-in.</p>
@@ -78,10 +85,11 @@
   </section>
 
   <section class="card">
-    <h2>How the test works</h2>
-    <p class="hint" style="font-size:14px">Connect a person, then <b>Show devices</b>. An Echo only appears if Spotify lets that person's account play on it.
-      Pick an Echo and press <b>Play</b> (with a song name, or empty to resume what they had on). If each person can play on the Echos,
-      the Alexa part can be built: each Echo gets assigned to a person, and "Alexa, ask __NAME__ to play …" plays from that person's account.</p>
+    <h2>How it works</h2>
+    <p class="hint" style="font-size:14px">Each person has their own Spotify player on the server (shown in their Spotify app as <b>"Name (Alexa)"</b>).
+      "Alexa, ask __NAME__ to play Zac's Spotify" streams Zac's player to the Echo you're talking to, so different Echos can play different accounts at the same time.
+      While it plays, "Alexa, pause / resume / next / previous" work as normal. The built-in Spotify skill is untouched.</p>
+    <p class="hint" style="font-size:14px"><b>Two sign-ins per person:</b> "Connect" lets the skill search their Spotify; the player sign-in (a code at spotify.com/pair) lets the player play their account.</p>
   </section>
 </main>
 <script>
@@ -101,8 +109,9 @@ async function load() {
     <div>${state.configured ? '<span class="ok">✓</span> Spotify developer app keys are set.' : '<span class="bad">✗</span> SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET are missing.'}</div>
     <div class="hint" style="margin-top:6px">In the Spotify developer app: add this <b>Redirect URI</b> <code>${esc(state.redirect)}</code>,
       tick <b>Web API</b>, and add each person's Spotify email under <b>User Management</b> (Development mode only lets listed users sign in, and needs Premium).</div>
-    <div style="margin-top:6px">${state.skillId ? '<span class="ok">✓</span> Alexa skill linked.' : '<span class="muted">Alexa skill: not created yet (comes after this test).</span>'}</div>`;
-  renderPeople();
+    <div style="margin-top:6px">${state.skillId ? `<span class="ok">✓</span> Alexa skill linked: say "Alexa, ask ${esc(state.invocation)} to play Zac's Spotify".` : '<span class="warn">Alexa skill not linked yet.</span>'}</div>`;
+  renderPeople(); renderEchos();
+  clearTimeout(window._poll); window._poll = setTimeout(() => { if (!document.hidden && !$('editor').offsetParent && !document.querySelector('audio:not(.hide)') && !document.querySelector('.dev') && !document.activeElement?.closest?.('#echos')) load().catch(() => {}); }, 15000);
 }
 function renderPeople() {
   const box = $('people');
@@ -112,7 +121,7 @@ function renderPeople() {
     const d = document.createElement('div'); d.className = 'person';
     const acct = p.account;
     const status = !p.connected ? '<span class="warn">Not connected</span>'
-      : `<span class="${p.matches === false ? 'bad' : 'ok'}">Connected as ${esc(acct.name)}</span> <span class="hint">(${esc(acct.id)} · ${esc(acct.product || '?')}${acct.email ? ` · ${esc(acct.email)}` : ''})</span>`
+      : `<span class="${p.matches === false ? 'bad' : 'ok'}">Connected as ${esc(acct.name)}</span> <span class="hint">(${esc(acct.id)} · ${esc(acct.product || 'Spotify')}${acct.email ? ` · ${esc(acct.email)}` : ''})</span>`
         + (p.matches === false ? ` <span class="bad">— expected ${esc(p.spotifyId)}</span>` : '');
     d.innerHTML = `<div class="top"><span class="who">${esc(p.name)}</span><span>${status}</span></div>
       <div class="hint">Expected: ${esc(p.spotifyId || 'any account')}${p.email ? ` · ${esc(p.email)}` : ''}</div>
@@ -121,7 +130,9 @@ function renderPeople() {
         <button type="button" class="small" data-a="invite">Copy sign-in link for ${esc(p.name)}</button>
         ${p.connected ? '<button type="button" class="small" data-a="devices">Show devices</button><button type="button" class="small" data-a="disconnect">Disconnect</button>' : ''}
         <span class="status" data-s></span></div>
+      <div class="player"></div>
       <div class="devs"></div>`;
+    renderPlayer(p, d.querySelector('.player'));
     const say = (h) => { d.querySelector('[data-s]').innerHTML = h; };
     d.querySelector('[data-a=connect]').onclick = async () => {
       try { const { url } = await api('invite', { pid: p.id }); window.open(url, '_blank'); say('Finish signing in in the new tab, then <a href="#" onclick="load();return false">refresh</a>.'); }
@@ -140,6 +151,44 @@ function renderPeople() {
     box.appendChild(d);
   }
 }
+function renderPlayer(p, box) {
+  const pl = state.players?.[p.id];
+  if (!pl) { box.innerHTML = '<div class="hint">Player: not started.</div>'; return; }
+  let h;
+  if (pl.username) {
+    const ok = !p.spotifyId || pl.username === p.spotifyId;
+    h = `<span class="${ok ? 'ok' : 'bad'}">Player signed in as ${esc(pl.username)}</span>${ok ? '' : ` <span class="bad">(expected ${esc(p.spotifyId)}: sign out and pair again)</span>`}`
+      + (pl.playing ? ` · ${pl.playing.paused || pl.playing.stopped ? 'paused' : 'playing'}: ${esc(pl.playing.name)} — ${esc(pl.playing.artists)}` : ' · idle')
+      + (pl.listeners ? ` · streaming to ${pl.listeners} device${pl.listeners > 1 ? 's' : ''}` : '');
+  } else if (pl.pairing) {
+    h = `<span class="warn">Player not signed in.</span> ${esc(p.name)}: open <a href="${esc(pl.pairing.url)}" target="_blank" rel="noopener">${esc(pl.pairing.url)}</a> while signed in to <b>your own</b> Spotify`
+      + `${pl.pairing.code ? ` and enter code <b>${esc(pl.pairing.code)}</b>` : ''} (expires ${esc(new Date(pl.pairing.expires_at).toLocaleTimeString())}).`;
+  } else {
+    h = `<span class="warn">Player starting…</span>${pl.error ? ` <span class="hint">${esc(pl.error)}</span>` : ''}`;
+  }
+  box.innerHTML = `<div style="margin-top:8px"><b>Player "${esc(pl.deviceName)}":</b> ${h}</div>
+    ${pl.username ? '<div class="actions" style="margin-top:6px"><button type="button" class="small" data-l>Listen here</button><button type="button" class="small" data-x>Pause player</button><audio controls class="hide" style="height:32px"></audio></div>' : ''}
+    <details style="margin-top:4px"><summary class="hint">Player log</summary><pre class="hint" style="white-space:pre-wrap;margin:4px 0">${esc((pl.log || []).join('\n'))}</pre></details>`;
+  const l = box.querySelector('[data-l]');
+  if (l) l.onclick = async () => { const a = box.querySelector('audio'); a.src = (await api(`player/url?pid=${encodeURIComponent(p.id)}`)).url; a.classList.remove('hide'); a.play(); };
+  const x = box.querySelector('[data-x]');
+  if (x) x.onclick = async () => { await api('player/stop', { pid: p.id }); setTimeout(load, 800); };
+}
+function renderEchos() {
+  const box = $('echos');
+  if (!state.echos?.length) { box.innerHTML = '<p class="hint">No Echo has used the skill yet.</p>'; $('saveEchos').classList.add('hide'); return; }
+  const opts = (sel) => `<option value="">Nobody (ask whose)</option>` + state.people.map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  box.innerHTML = state.echos.map((e) => `<div class="grid3" data-id="${esc(e.id)}"><input type="text" placeholder="Name, e.g. Office" value="${esc(e.label)}">
+    <select>${opts(e.owner)}</select><span class="hint">…${esc(e.id.slice(-8))} · last used ${esc(new Date(e.lastSeen).toLocaleString())}${e.playing ? ` · playing ${esc(e.playing)}` : ''}</span>
+    <button type="button" class="small" data-rm>Forget</button></div>`).join('');
+  box.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { b.closest('.grid3').dataset.remove = '1'; b.closest('.grid3').style.opacity = 0.4; }; });
+  $('saveEchos').classList.remove('hide');
+}
+$('saveEchos').onclick = async () => {
+  const echos = [...$('echos').children].map((d) => ({ id: d.dataset.id, label: d.querySelector('input').value, owner: d.querySelector('select').value, remove: Boolean(d.dataset.remove) }));
+  try { state.echos = (await api('echos', { echos })).echos; renderEchos(); $('estatus').innerHTML = '<span class="ok">Saved.</span>'; }
+  catch (e) { $('estatus').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+};
 async function showDevices(p, box, say) {
   say('Asking Spotify…');
   try {

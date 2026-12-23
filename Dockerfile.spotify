@@ -1,0 +1,17 @@
+# Family Music: the Node server plus go-librespot (one Spotify Connect player per person) and ffmpeg (MP3 streams).
+FROM ghcr.io/devgianlu/go-librespot:v0.10.8 AS librespot
+# Same Alpine release as the go-librespot image, so its shared libraries (libFLAC.so.12 etc.) match.
+FROM node:22-alpine3.23
+ENV NODE_ENV=production PORT=3000 TZ=Australia/Brisbane DATA_DIR=/data PROVIDER=spotify SKILL_SLUG=spotify
+RUN apk add --no-cache tzdata ffmpeg alsa-lib libflac libogg libvorbis mpg123-libs
+COPY --from=librespot /usr/bin/go-librespot /usr/local/bin/go-librespot
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY src ./src
+RUN mkdir -p /data && chown node:node /data
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1
+CMD ["node", "src/main.js"]

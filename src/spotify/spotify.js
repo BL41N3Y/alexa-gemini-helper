@@ -18,7 +18,9 @@ let db = null;
 function load() {
   if (db) return db;
   try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { db = {}; }
-  db.people ||= []; db.invites ||= {}; db.devices ||= {};
+  db.people ||= []; db.invites ||= {}; db.echos ||= {};
+  delete db.devices;
+  if (!db.secret) { db.secret = crypto.randomBytes(32).toString('hex'); save(); }
   return db;
 }
 function save() {
@@ -53,7 +55,7 @@ function setPeople(list) {
     seen.add(id);
     return { ...(old[id] || {}), id, name, spotifyId: String(x.spotifyId || '').trim().slice(0, 64), email: String(x.email || '').trim().slice(0, 120) };
   }).filter(Boolean);
-  for (const [dev, pid] of Object.entries(db.devices)) if (!seen.has(pid)) delete db.devices[dev];
+  for (const e of Object.values(db.echos)) if (e.owner && !seen.has(e.owner)) e.owner = '';
   save();
   return publicPeople();
 }
@@ -156,4 +158,75 @@ async function play(pid, deviceId, query) {
 }
 const pause = (pid, deviceId) => call(pid, 'PUT', `/me/player/pause${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : ''}`);
 
-module.exports = { configured, publicPeople, setPeople, invite, authorizeUrl, callback, disconnect, devices, play, pause, REDIRECT };
+// --- Echo devices: recorded the first time each one talks to the skill ---
+function seeEcho(id) {
+  const e = (load().echos[id] ||= { label: '', owner: '', firstSeen: new Date().toISOString() });
+  const first = !e.lastSeen;
+  e.lastSeen = new Date().toISOString();
+  if (first || Date.now() - (e.savedAt || 0) > 600e3) { e.savedAt = Date.now(); save(); }
+  return e;
+}
+const echos = () => Object.entries(load().echos).map(([id, e]) => ({ id, label: e.label, owner: e.owner, firstSeen: e.firstSeen, lastSeen: e.lastSeen, playing: e.playing || '' }))
+  .sort((a, b) => (a.firstSeen < b.firstSeen ? -1 : 1));
+function setEchos(list) {
+  const ids = new Set(load().people.map((p) => p.id));
+  for (const x of Array.isArray(list) ? list : []) {
+    const e = db.echos[x.id];
+    if (!e) continue;
+    if (x.remove) { delete db.echos[x.id]; continue; }
+    e.label = String(x.label || '').trim().slice(0, 40);
+    e.owner = ids.has(x.owner) ? x.owner : '';
+  }
+  save();
+  return echos();
+}
+function setEchoPlaying(id, pid) { const e = load().echos[id]; if (e) { e.playing = pid || ''; save(); } }
+
+// --- signed, expiring stream links (the Echo fetches these with no login) ---
+const sign = (pid, exp) => crypto.createHmac('sha256', load().secret).update(`${pid}:${exp}`).digest('base64url').slice(0, 32);
+function streamUrl(pid) {
+  const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
+  return `${PUBLIC_URL}/spotify/stream/${encodeURIComponent(pid)}.mp3?e=${exp}&s=${sign(pid, exp)}`;
+}
+function checkStream(pid, e, s) {
+  const exp = Number(e);
+  if (!exp || exp < Date.now() / 1000 || typeof s !== 'string' || s.length !== 32) return false;
+  return crypto.timingSafeEqual(Buffer.from(s), Buffer.from(sign(pid, exp)));
+}
+
+/** Best match for a spoken request: "liked songs", a playlist, an artist, an album, else a track. */
+async function search(pid, query) {
+  const q = query.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (/^(my )?(liked|favou?rite|saved) (songs|tracks|music)$/.test(q)) return { kind: 'liked' };
+  const want = /\bplaylist\b/.test(q) ? 'playlist' : /\balbum\b/.test(q) ? 'album' : /\b(artist|band)\b/.test(q) ? 'artist' : '';
+  const clean = q.replace(/\b(the )?(playlist|album|artist|band|by|songs?|music)\b/g, ' ').replace(/\s+/g, ' ').trim() || q;
+  const types = want || 'artist,track,playlist';
+  const r = await call(pid, 'GET', `/search?${new URLSearchParams({ q: clean, type: types, limit: '5' })}`);
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const first = (k) => (r?.[k]?.items || []).filter(Boolean);
+  if (want === 'playlist' || want === 'album') {
+    const it = first(`${want}s`)[0];
+    if (it) return { uri: it.uri, label: `the ${want} ${it.name}` };
+  }
+  const artist = first('artists').find((a) => norm(a.name) === norm(clean));
+  if (artist || want === 'artist') {
+    const a = artist || first('artists')[0];
+    if (a) return { uri: a.uri, label: a.name };
+  }
+  const track = first('tracks')[0];
+  if (track) return { uri: track.uri, label: `${track.name} by ${track.artists.map((a) => a.name).join(' and ')}` };
+  const pl = first('playlists')[0];
+  if (pl) return { uri: pl.uri, label: `the playlist ${pl.name}` };
+  return null;
+}
+
+/** Moves whatever the person is playing elsewhere (phone, PC) onto their Alexa player. */
+async function transferTo(pid, deviceName) {
+  const devs = await devices(pid);
+  const d = devs.find((x) => x.name === deviceName);
+  if (!d) throw new Error(`${deviceName} isn't online in Spotify yet`);
+  await call(pid, 'PUT', '/me/player', { device_ids: [d.id], play: true });
+}
+
+module.exports = { seeEcho, echos, setEchos, setEchoPlaying, streamUrl, checkStream, search, transferTo, call,
+  configured, publicPeople, setPeople, invite, authorizeUrl, callback, disconnect, devices, play, pause, REDIRECT };
