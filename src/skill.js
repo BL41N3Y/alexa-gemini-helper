@@ -173,8 +173,10 @@ const LogRequest = {
     const r = h.requestEnvelope.request;
     const slot = r.intent?.slots?.query?.value;
     const v = h.requestEnvelope.context?.Viewport;
+    const args = r.type.endsWith('UserEvent') ? ` ${JSON.stringify(r.arguments || []).slice(0, 120)}` : '';
+    const reason = r.type === 'SessionEndedRequest' && r.reason ? ` (${r.reason})` : '';
     const screenInfo = v ? ` [${v.shape || ''} ${v.pixelWidth}x${v.pixelHeight}${r.source?.type ? ' from ' + r.source.type : ''}]` : '';
-    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}${screenInfo}`);
+    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}${args}${reason}${screenInfo}`);
   },
 };
 
