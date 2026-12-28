@@ -38,6 +38,9 @@ async function startFor(h, p, query) {
   }
   let said = `${p.name}'s Spotify`;
   try {
+    const name = sp.echoName(deviceOf(h));
+    const quiet = await sp.quietOthersOn(name, p.id);
+    if (quiet.length) console.log(`family music: paused ${quiet.join(', ')} on ${name}`);
     if (query) {
       const hit = await sp.search(p.id, query);
       if (!hit) return rb.speak(`I couldn't find ${query} on Spotify.`).reprompt('What should I play?').getResponse();

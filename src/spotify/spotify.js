@@ -158,6 +158,25 @@ async function play(pid, deviceId, query) {
 }
 const pause = (pid, deviceId) => call(pid, 'PUT', `/me/player/pause${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : ''}`);
 
+/**
+ * Pauses anyone else's Spotify that is playing on this Echo through Alexa's own Spotify (a
+ * Spotify Connect device with the Echo's name). Left playing, Spotify turns the takeover into a Jam.
+ */
+async function quietOthersOn(echoName, pid) {
+  const want = String(echoName || '').trim().toLowerCase();
+  if (!want) return [];
+  const others = load().people.filter((p) => p.id !== pid && p.token?.refresh);
+  const hits = await Promise.all(others.map(async (p) => {
+    try {
+      const s = await call(p.id, 'GET', '/me/player');
+      if (!s?.is_playing || String(s.device?.name || '').trim().toLowerCase() !== want) return null;
+      await pause(p.id, s.device.id);
+      return p.id;
+    } catch (e) { console.log(`family music: quiet ${p.id} on ${echoName}: ${e.message}`); return null; }
+  }));
+  return hits.filter(Boolean);
+}
+
 // --- Echo devices: recorded the first time each one talks to the skill ---
 function seeEcho(id) {
   const e = (load().echos[id] ||= { label: '', owner: '', firstSeen: new Date().toISOString() });
@@ -166,6 +185,7 @@ function seeEcho(id) {
   if (first || Date.now() - (e.savedAt || 0) > 600e3) { e.savedAt = Date.now(); save(); }
   return e;
 }
+const echoName = (id) => load().echos[id]?.label || '';
 const echos = () => Object.entries(load().echos).map(([id, e]) => ({ id, label: e.label, owner: e.owner, firstSeen: e.firstSeen, lastSeen: e.lastSeen, playing: e.playing || '' }))
   .sort((a, b) => (a.firstSeen < b.firstSeen ? -1 : 1));
 function setEchos(list) {
@@ -228,5 +248,5 @@ async function transferTo(pid, deviceName) {
   await call(pid, 'PUT', '/me/player', { device_ids: [d.id], play: true });
 }
 
-module.exports = { seeEcho, echos, setEchos, setEchoPlaying, streamUrl, checkStream, search, transferTo, call,
+module.exports = { seeEcho, echos, echoName, quietOthersOn, setEchos, setEchoPlaying, streamUrl, checkStream, search, transferTo, call,
   configured, publicPeople, setPeople, invite, authorizeUrl, callback, disconnect, devices, play, pause, REDIRECT };
