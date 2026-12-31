@@ -168,6 +168,30 @@ const ErrorHandler = {
   },
 };
 
+// Region diagnostics: which Amazon region and language the request came from,
+// a short device tag, and whether a voice ID recognised the speaker.
+function regionInfo(locale, sys) {
+  let host = '';
+  try { host = new URL(sys.apiEndpoint).host; } catch { /* no endpoint */ }
+  const region = { 'api.fe.amazonalexa.com': 'FE/AU', 'api.eu.amazonalexa.com': 'EU/UK', 'api.amazonalexa.com': 'NA/US' }[host] || host;
+  const dev = sys.device?.deviceId ? sys.device.deviceId.slice(-6) : '';
+  const voice = sys.person ? 'voice-id' : 'no-voice-id';
+  return ` {${locale || '?'} ${region} dev …${dev} ${voice}}`;
+}
+
+// The device time zone needs no extra permission; fetch it in the background
+// so the answer is never delayed.
+function logTimeZone(sys) {
+  const id = sys.device?.deviceId;
+  if (!id || !sys.apiEndpoint || !sys.apiAccessToken) return;
+  fetch(`${sys.apiEndpoint}/v2/devices/${encodeURIComponent(id)}/settings/System.timeZone`, {
+    headers: { Authorization: `Bearer ${sys.apiAccessToken}` },
+    signal: AbortSignal.timeout(3000),
+  })
+    .then(async (res) => console.log(`device …${id.slice(-6)} time zone: ${res.ok ? await res.json() : 'HTTP ' + res.status}`))
+    .catch((e) => console.log(`device …${id.slice(-6)} time zone lookup failed: ${e.message}`));
+}
+
 const LogRequest = {
   process(h) {
     const r = h.requestEnvelope.request;
@@ -176,7 +200,10 @@ const LogRequest = {
     const args = r.type.endsWith('UserEvent') ? ` ${JSON.stringify(r.arguments || []).slice(0, 120)}` : '';
     const reason = r.type === 'SessionEndedRequest' && r.reason ? ` (${r.reason})` : '';
     const screenInfo = v ? ` [${v.shape || ''} ${v.pixelWidth}x${v.pixelHeight}${r.source?.type ? ' from ' + r.source.type : ''}]` : '';
-    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}${args}${reason}${screenInfo}`);
+    const sys = h.requestEnvelope.context?.System || {};
+    const region = regionInfo(r.locale, sys);
+    console.log(`request ${r.type}${r.intent ? ' ' + r.intent.name : ''}${slot ? ` "${slot}"` : ''}${args}${reason}${screenInfo}${region}`);
+    logTimeZone(sys);
   },
 };
 
